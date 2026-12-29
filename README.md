@@ -41,7 +41,7 @@ npm run dev         # terminal 2: http://localhost:3000
 
 Integration tests start a real MongoDB replica set, because transactions do not
 exist on a standalone server. They use MongoDB 7.0 by default, since 8.x does not
-start on Windows 10. CI is configured for 8.0. To test against another server:
+start on Windows 10. CI is configured for 8.0.40. To test against another server:
 
 ```bash
 TEST_MONGODB_URI="mongodb://127.0.0.1:27019/?directConnection=true" npm test
