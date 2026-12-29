@@ -1,0 +1,55 @@
+.lamp {
+  display: block;
+  overflow: visible;
+}
+
+.metal { stop-color: var(--metal); }
+.metalLight { stop-color: var(--metal-light); }
+.metalDark { stop-color: var(--metal-dark); }
+
+.handle {
+  fill: none;
+  stroke-width: 5;
+}
+
+// SVG user units: 56 lowers the disc until about half of it shows, like a setting sun.
+.disc {
+  transform: translateY(calc((1 - var(--light)) * 56px));
+}
+
+.glow { opacity: var(--light); }
+
+.edge,
+.bevel,
+.travel {
+  fill: none;
+  stroke: #fff;
+}
+
+.edge { stroke-width: 3; }
+
+.bevel {
+  stroke-width: 1.5;
+  opacity: 0.6;
+}
+
+.travel {
+  stroke-dasharray: 1 6;
+  stroke-linecap: round;
+  stroke-width: 2.5;
+}
+
+.rim {
+  fill: var(--metal-light);
+  opacity: 0.75;
+}
+
+.foot,
+.slot { fill: var(--metal-dark); }
+
+.spill { fill: #fff3dc; }
+
+.shadow {
+  fill: #1d0f2b;
+  opacity: 0.35;
+}
