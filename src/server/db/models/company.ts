@@ -8,6 +8,8 @@ const companySchema = new Schema(
     slug: { type: String, required: true, lowercase: true, trim: true },
     /** Changed with every staff change, so concurrent changes conflict instead of interleaving. */
     staffRevision: { type: Number, required: true, default: 0 },
+    /** The last order number given out. */
+    lastOrderNumber: { type: Number, required: true, default: 0 },
   },
   { timestamps: true, strict: "throw" },
 );

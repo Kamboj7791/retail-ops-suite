@@ -4,6 +4,7 @@ import { CustomerModel } from "./customer";
 import { IdempotencyKeyModel } from "./idempotency-key";
 import { InventoryModel } from "./inventory";
 import { LoginAttemptModel } from "./login-attempt";
+import { OrderModel } from "./order";
 import { ProductModel } from "./product";
 import { SessionModel } from "./session";
 import { StockMovementModel } from "./stock-movement";
@@ -22,4 +23,5 @@ export const ALL_MODELS = [
   StockMovementModel,
   IdempotencyKeyModel,
   CustomerModel,
+  OrderModel,
 ];
