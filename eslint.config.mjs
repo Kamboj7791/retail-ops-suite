@@ -22,5 +22,15 @@ export default defineConfig([
       ],
     },
   },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/server/auth/identity.ts", "src/server/db/tenant-scope.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: "Property[key.name='crossTenant']", message: "Only sign-in may query across companies." },
+      ],
+    },
+  },
   { files: ["scripts/**"], rules: { "no-console": "off" } },
 ]);
