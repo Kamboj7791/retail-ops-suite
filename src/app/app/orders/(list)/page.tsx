@@ -15,7 +15,7 @@ import { listOrders } from "@/server/modules/orders/queries";
 import { type ListOrdersQuery, listOrdersSchema } from "@/server/modules/orders/schema";
 import { FULFILMENT } from "@/server/modules/orders/rules";
 import { listWarehouses } from "@/server/modules/warehouses/service";
-import { OrdersTable } from "./orders-table";
+import { OrdersTable } from "../orders-table";
 
 export const metadata: Metadata = { title: "Orders" };
 
