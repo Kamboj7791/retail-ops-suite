@@ -1,5 +1,6 @@
 import "server-only";
 import { CompanyModel } from "./company";
+import { CustomerModel } from "./customer";
 import { IdempotencyKeyModel } from "./idempotency-key";
 import { InventoryModel } from "./inventory";
 import { LoginAttemptModel } from "./login-attempt";
@@ -20,4 +21,5 @@ export const ALL_MODELS = [
   InventoryModel,
   StockMovementModel,
   IdempotencyKeyModel,
+  CustomerModel,
 ];
