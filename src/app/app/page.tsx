@@ -24,7 +24,7 @@ export default async function SuiteHomePage() {
   return (
     <>
       <h1 className={styles.title}>Welcome, {name}</h1>
-      <p className={styles.lede}>Inventory and Orders are still being built. They will appear here when they are ready.</p>
+      <p className={styles.lede}>Inventory is ready to use. Orders are still being built and will appear here when they are ready.</p>
       <section className={styles.access}>
         <h2>What the {ROLE_LABELS[role]} role can do</h2>
         <ul>
