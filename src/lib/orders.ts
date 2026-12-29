@@ -40,3 +40,6 @@ export type ProductQuantity = { productId: string; quantity: number };
  */
 export const reachedAt = (timeline: { from: OrderStatus | null; to: OrderStatus; at: string }[], status: OrderStatus) =>
   timeline.findLast(({ from, to }) => to === status && from !== to)?.at;
+
+/** The periods, in days, that sales can be shown for. */
+export const SALES_PERIODS = [7, 30, 90] as const;

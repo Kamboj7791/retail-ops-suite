@@ -18,7 +18,7 @@ export function SuiteNav({ canManageTeam, canManageCustomers, canFulfil }: Suite
     name: "Home",
     icon: LuHouse,
     paths: ["/app"],
-    links: [["/app", "Start", true], ...(canManageTeam ? [["/app/team", "Team"] as [string, string]] : [])],
+    links: [["/app", "Dashboard", true], ...(canManageTeam ? [["/app/team", "Team"] as [string, string]] : [])],
   };
   const others: App[] = [
     {
