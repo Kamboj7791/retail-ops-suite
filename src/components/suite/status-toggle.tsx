@@ -1,13 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { FormMessage } from "@/components/suite/field";
 import { Button } from "@/components/ui/button";
 import { sendJson } from "@/lib/api-client";
 import { useSave } from "@/lib/use-save";
+import { FormMessage } from "./field";
 
-/** Needs no confirmation: nothing is deleted, and the same button undoes it. */
-export function ArchiveButton({ id, archived }: { id: string; archived: boolean }) {
+/** Archives or restores the record at this API path. Needs no confirmation: nothing is deleted, and the same button undoes it. */
+export function StatusToggle({ path, archived }: { path: string; archived: boolean }) {
   const router = useRouter();
   const { pending, message, save } = useSave();
   return (
@@ -18,7 +18,7 @@ export function ArchiveButton({ id, archived }: { id: string; archived: boolean 
         disabled={pending}
         onClick={() =>
           save(async () => {
-            await sendJson("PATCH", `/api/v1/products/${id}`, { status: archived ? "ACTIVE" : "ARCHIVED" });
+            await sendJson("PATCH", path, { status: archived ? "ACTIVE" : "ARCHIVED" });
             router.refresh();
           })
         }

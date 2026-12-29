@@ -7,7 +7,8 @@ import styles from "@/components/suite/form.module.scss";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError, sendJson } from "@/lib/api-client";
-import { paiseToInput, parseRupees, readWholeNumber } from "@/lib/format";
+import { paiseToInput, parsePercent, parseRupees, readWholeNumber } from "@/lib/format";
+import { DEFAULT_TAX_BPS } from "@/lib/pricing";
 import { useSave } from "@/lib/use-save";
 
 type ProductValues = {
@@ -17,6 +18,7 @@ type ProductValues = {
   description: string;
   category: string;
   pricePaise: number;
+  taxRateBps: number;
   reorderLevel: number;
 };
 
@@ -39,6 +41,7 @@ export function ProductForm({ product, categories }: { product?: ProductValues; 
         description: text("description"),
         category: text("category"),
         pricePaise,
+        taxRateBps: parsePercent(text("taxRateBps")),
         reorderLevel: readWholeNumber(text("reorderLevel")),
       };
       const { id } = product
@@ -74,9 +77,14 @@ export function ProductForm({ product, categories }: { product?: ProductValues; 
             <option key={category} value={category} />
           ))}
         </datalist>
-        <Field name="pricePaise" label="Price in rupees" error={fields.pricePaise}>
+        <Field name="pricePaise" label="Price in rupees" hint="Without GST." error={fields.pricePaise}>
           {(control) => (
             <Input {...control} defaultValue={product && paiseToInput(product.pricePaise)} inputMode="decimal" />
+          )}
+        </Field>
+        <Field name="taxRateBps" label="GST rate in percent" error={fields.taxRateBps}>
+          {(control) => (
+            <Input {...control} defaultValue={(product?.taxRateBps ?? DEFAULT_TAX_BPS) / 100} inputMode="decimal" />
           )}
         </Field>
         <Field

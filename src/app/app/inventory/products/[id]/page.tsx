@@ -3,16 +3,17 @@ import Link from "next/link";
 import { ProductBadge } from "@/components/suite/badge";
 import { Figures } from "@/components/suite/figures";
 import styles from "@/components/suite/page.module.scss";
+import { StatusToggle } from "@/components/suite/status-toggle";
 import table from "@/components/suite/table.module.scss";
 import { buttonVariants } from "@/components/ui/button";
-import { formatNumber, formatPaise } from "@/lib/format";
+import { formatNumber, formatPaise, formatPercent } from "@/lib/format";
 import { requirePageContext } from "@/server/auth/context";
 import { can } from "@/server/auth/permissions";
+import { orNotFound } from "@/server/http/or-not-found";
 import { listMovements } from "@/server/modules/inventory/movements";
+import { getProduct } from "@/server/modules/products/service";
 import { MovementsTable } from "../../movements-table";
 import { AdjustStock } from "./adjust-stock";
-import { ArchiveButton } from "./archive-button";
-import { loadProduct } from "./load-product";
 
 export const metadata: Metadata = { title: "Product" };
 
@@ -20,7 +21,7 @@ const RECENT = 10;
 
 export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {
   const context = await requirePageContext();
-  const product = await loadProduct(context, params);
+  const product = await orNotFound(getProduct(context, (await params).id));
   const history = await listMovements(context, { product: product.id }, RECENT);
   const archived = product.status === "ARCHIVED";
   const canAdjust = can(context.role, "stock:adjust") && !archived;
@@ -41,7 +42,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
         </div>
         {can(context.role, "products:manage") ? (
           <div className={styles.headerActions}>
-            <ArchiveButton id={product.id} archived={archived} />
+            <StatusToggle path={`/api/v1/products/${product.id}`} archived={archived} />
             <Link href={`/app/inventory/products/${product.id}/edit`} className={buttonVariants({ variant: "outline" })}>
               Edit
             </Link>
@@ -55,7 +56,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           { label: "Reserved", value: formatNumber(product.reserved) },
           { label: "Total in warehouses", value: formatNumber(product.available + product.reserved) },
           { label: "Reorder level", value: formatNumber(product.reorderLevel) },
-          { label: "Price", value: formatPaise(product.pricePaise) },
+          { label: "Price", value: formatPaise(product.pricePaise), note: `plus ${formatPercent(product.taxRateBps)} GST` },
         ]}
       />
 

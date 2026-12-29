@@ -1,15 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { LuArrowDown, LuArrowUp } from "react-icons/lu";
 import { ProductBadge } from "@/components/suite/badge";
 import { FilterForm } from "@/components/suite/filter-form";
+import { FilterSelect, listHref, PageLinks, SortHeader } from "@/components/suite/list-controls";
 import styles from "@/components/suite/page.module.scss";
 import table from "@/components/suite/table.module.scss";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatNumber, formatPaise } from "@/lib/format";
-import { PAGE_SIZE } from "@/lib/inventory";
 import { requirePageContext } from "@/server/auth/context";
 import { can } from "@/server/auth/permissions";
 import { readPageQuery, type SearchParams } from "@/server/http/read-query";
@@ -45,7 +44,6 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
   if (page > pageCount) redirect(href(query, { page: pageCount }));
 
   const filtered = Boolean(query.q || query.category || query.warehouse || query.stock || query.status !== "ACTIVE");
-  const first = (page - 1) * PAGE_SIZE + 1;
 
   return (
     <>
@@ -59,10 +57,10 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
       </div>
       <FilterForm label="Find products" active={filtered}>
         <Input type="search" name="q" aria-label="Search by name or SKU" placeholder="Search by name or SKU" defaultValue={query.q} maxLength={80} />
-        <Select name="category" label="Category" all="All categories" value={query.category} options={categories.map((name) => [name, name])} />
-        <Select name="warehouse" label="Warehouse" all="All warehouses" value={query.warehouse} options={warehouses.map(({ id, name }) => [id, name])} />
-        <Select name="stock" label="Stock level" all="Any stock level" value={query.stock} options={[["low", "Low stock"]]} />
-        <Select name="status" label="Status" all="Active" value={query.status} options={[["ARCHIVED", "Archived"], ["ALL", "Active and archived"]]} />
+        <FilterSelect name="category" label="Category" all="All categories" value={query.category} options={categories.map((name) => [name, name])} />
+        <FilterSelect name="warehouse" label="Warehouse" all="All warehouses" value={query.warehouse} options={warehouses.map(({ id, name }) => [id, name])} />
+        <FilterSelect name="stock" label="Stock level" all="Any stock level" value={query.stock} options={[["low", "Low stock"]]} />
+        <FilterSelect name="status" label="Status" all="Active" value={query.status} options={[["ARCHIVED", "Archived"], ["ALL", "Active and archived"]]} />
         <input type="hidden" name="sort" value={query.sort} />
         <input type="hidden" name="dir" value={query.dir} />
       </FilterForm>
@@ -76,9 +74,21 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
         <table className={table.table}>
           <thead>
             <tr>
-              {COLUMNS.map((column) => (
-                <HeaderCell key={column.label} column={column} query={query} />
-              ))}
+              {COLUMNS.map(({ label, sort, className }) =>
+                sort ? (
+                  <SortHeader
+                    key={label}
+                    label={label}
+                    className={className}
+                    current={query.sort === sort ? query.dir : undefined}
+                    href={(dir) => href(query, { sort, dir, page: 1 })}
+                  />
+                ) : (
+                  <th key={label} scope="col" className={className}>
+                    {label}
+                  </th>
+                ),
+              )}
             </tr>
           </thead>
           <tbody>
@@ -109,66 +119,17 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
         </table>
       )}
 
-      {total > 0 ? (
-        <nav aria-label="Pages" className={table.pages}>
-          <p>
-            {formatNumber(first)} to {formatNumber(first + products.length - 1)} of {formatNumber(total)}
-          </p>
-          {page > 1 ? (
-            <Link href={href(query, { page: page - 1 })} className={buttonVariants({ variant: "outline", size: "sm" })}>
-              Previous
-            </Link>
-          ) : null}
-          {page < pageCount ? (
-            <Link href={href(query, { page: page + 1 })} className={buttonVariants({ variant: "outline", size: "sm" })}>
-              Next
-            </Link>
-          ) : null}
-        </nav>
-      ) : null}
+      <PageLinks
+        page={page}
+        pageCount={pageCount}
+        total={total}
+        shown={products.length}
+        href={(to) => href(query, { page: to })}
+      />
     </>
   );
 }
 
-function HeaderCell({ column: { label, sort, className }, query }: { column: Column; query: ListProductsQuery }) {
-  if (!sort) {
-    return (
-      <th scope="col" className={className}>
-        {label}
-      </th>
-    );
-  }
-  const current = query.sort === sort;
-  const descending = current && query.dir === "desc";
-  const dir = current && !descending ? "desc" : "asc";
-  return (
-    <th scope="col" className={className} aria-sort={current ? (descending ? "descending" : "ascending") : undefined}>
-      <Link href={href(query, { sort, dir, page: 1 })} className={table.sort} scroll={false}>
-        {label}
-        {descending ? <LuArrowDown aria-hidden /> : <LuArrowUp aria-hidden />}
-      </Link>
-    </th>
-  );
-}
-
-type SelectProps = { name: string; label: string; all: string; value?: string; options: [value: string, label: string][] };
-
-function Select({ name, label, all, value, options }: SelectProps) {
-  const known = options.some(([option]) => option === value);
-  return (
-    <select name={name} aria-label={label} defaultValue={known ? value : ""}>
-      <option value="">{all}</option>
-      {options.map(([option, text]) => (
-        <option key={option} value={option}>
-          {text}
-        </option>
-      ))}
-    </select>
-  );
-}
-
 /** The address of this list with some of its settings changed. */
-function href(query: ListProductsQuery, changes: Partial<ListProductsQuery>): string {
-  const settings = Object.entries({ ...query, ...changes }).filter(([, value]) => value !== undefined && value !== "");
-  return `/app/inventory/products?${new URLSearchParams(settings.map(([name, value]) => [name, String(value)]))}`;
-}
+const href = (query: ListProductsQuery, changes: Partial<ListProductsQuery>) =>
+  listHref("/app/inventory/products", { ...query, ...changes });

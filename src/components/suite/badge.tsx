@@ -1,7 +1,8 @@
 import type { ProductStatus, StockStatus } from "@/lib/inventory";
+import { type OrderStatus, STATUS_LABELS } from "@/lib/orders";
 import styles from "./badge.module.scss";
 
-type Tone = "positive" | "warning" | "critical" | "neutral";
+type Tone = "positive" | "warning" | "critical" | "info" | "neutral";
 
 /** Colour never carries the meaning alone: there is always a word. */
 export function Badge({ tone, children }: { tone: Tone; children: string }) {
@@ -24,3 +25,18 @@ export function ProductBadge({ status, stockStatus }: { status: ProductStatus; s
   const [tone, label] = STOCK[stockStatus];
   return <Badge tone={tone}>{label}</Badge>;
 }
+
+const ORDER: Record<OrderStatus, Tone> = {
+  DRAFT: "neutral",
+  SUBMITTED: "warning",
+  APPROVED: "info",
+  PACKED: "info",
+  DISPATCHED: "info",
+  DELIVERED: "positive",
+  REJECTED: "critical",
+  CANCELLED: "neutral",
+};
+
+export const OrderBadge = ({ status }: { status: OrderStatus }) => (
+  <Badge tone={ORDER[status]}>{STATUS_LABELS[status]}</Badge>
+);
