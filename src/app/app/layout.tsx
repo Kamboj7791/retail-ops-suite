@@ -36,6 +36,15 @@ export default async function SuiteLayout({ children }: { children: ReactNode })
           <NavLink href="/app" exact>
             Home
           </NavLink>
+          <div className={styles.group} role="group" aria-label="Inventory">
+            <p aria-hidden>Inventory</p>
+            <NavLink href="/app/inventory" exact>
+              Overview
+            </NavLink>
+            <NavLink href="/app/inventory/products">Products</NavLink>
+            <NavLink href="/app/inventory/warehouses">Warehouses</NavLink>
+            <NavLink href="/app/inventory/movements">Stock history</NavLink>
+          </div>
           {can(context.role, "users:manage") ? <NavLink href="/app/team">Team</NavLink> : null}
         </nav>
         <div className={styles.account}>

@@ -1,0 +1,48 @@
+@use "../../styles/mixins" as *;
+
+.figures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem 1rem;
+  margin-top: 1.5rem;
+  padding: 1.25rem 0;
+  border-block: 1px solid var(--border);
+
+  @include from("md") {
+    display: flex;
+
+    > div {
+      flex: 1;
+      padding-left: 1.25rem;
+      border-left: 1px solid var(--border);
+
+      &:first-child {
+        padding-left: 0;
+        border-left: 0;
+      }
+    }
+  }
+
+  dt {
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
+  }
+}
+
+.value {
+  margin-top: 0.25rem;
+  font-size: 1.625rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+
+  &[data-alert="true"] {
+    color: var(--warning);
+  }
+}
+
+.note {
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}

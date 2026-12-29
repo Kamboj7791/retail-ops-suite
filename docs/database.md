@@ -1,8 +1,8 @@
 # Database
 
 This is the agreed design. Collections are added in the pull request that first uses
-them. `companies`, `users`, `sessions` and `loginattempts`
-exist today.
+them. `companies`, `users`, `sessions`, `loginattempts`, `products`, `warehouses`,
+`inventory`, `stockmovements` and `idempotencykeys` exist today.
 
 ```mermaid
 erDiagram
@@ -29,11 +29,12 @@ erDiagram
   STOCK_MOVEMENT {
     ObjectId companyId
     string type
-    int availableDelta
-    int reservedDelta
+    int previousQuantity
+    int quantityChange
+    int newQuantity
     string reason
     ObjectId userId
-    ObjectId orderId "order movements only"
+    ObjectId orderId "planned, order movements only"
     date createdAt
   }
   ORDER {
@@ -48,6 +49,8 @@ erDiagram
 
 ## Indexes
 
+Rows marked *(planned)* belong to collections or features that do not exist yet.
+
 | Collection | Index | Serves |
 |---|---|---|
 | companies | `slug` unique | Seed script |
@@ -55,19 +58,22 @@ erDiagram
 | warehouses | `companyId, code` unique | Lookup |
 | products | `companyId, sku` unique | Lookup, SKU sort |
 | products | `companyId, searchKeys` | Prefix search on name words and SKU |
-| products | `companyId, category, name` | Category filter |
+| products | `companyId, status, name, _id` | Default list, one page at a time |
+| products | `companyId, status, category, name, _id` | Category filter |
 | inventory | `companyId, productId, warehouseId` unique | Stock updates, stock per product |
-| inventory | `companyId, warehouseId, available` | Stock per warehouse |
-| stockMovements | `companyId, createdAt` | History |
-| stockMovements | `companyId, productId, createdAt` | Product history, sales rate |
-| stockMovements | `companyId, orderId, type, productId, warehouseId` unique, partial | Blocks duplicate order movements |
-| customers | `companyId, name` | Search |
-| orders | `companyId, number` unique | Lookup |
-| orders | `companyId, status, createdAt` | Order list, pending orders |
-| orders | `companyId, status, totalPaise` | "Pending above 50,000" |
-| orders | `companyId, customerId, createdAt` | Customer history |
-| aiUsageLogs | `companyId, userId, createdAt` | Usage, rate limit |
-| idempotencyKeys | `companyId, userId, key` unique | Replay |
+| inventory | `companyId, warehouseId, productId` | Stock per warehouse |
+| stockmovements | `companyId, createdAt, _id` | History |
+| stockmovements | `companyId, productId, createdAt, _id` | Product history |
+| stockmovements | `companyId, warehouseId, createdAt, _id` | Warehouse history |
+| stockmovements | `companyId, orderId, type, productId, warehouseId` unique, partial | Blocks duplicate order movements *(planned)* |
+| customers | `companyId, name` | Search *(planned)* |
+| orders | `companyId, number` unique | Lookup *(planned)* |
+| orders | `companyId, status, createdAt` | Order list, pending orders *(planned)* |
+| orders | `companyId, status, totalPaise` | "Pending above 50,000" *(planned)* |
+| orders | `companyId, customerId, createdAt` | Customer history *(planned)* |
+| aiUsageLogs | `companyId, userId, createdAt` | Usage, rate limit *(planned)* |
+| idempotencykeys | `companyId, userId, key` unique | Replay |
+| idempotencykeys | `createdAt`, TTL 24 hours | Clean-up |
 
 Some indexes cannot start with `companyId`:
 
@@ -87,7 +93,36 @@ Some indexes cannot start with `companyId`:
 4. Records named in a request (customer, product, warehouse) are loaded within the
    company first. Another company's id gives 404, the same as an id that does not exist.
 
-## Stock rules
+## Inventory
+
+- One `inventory` record holds the stock of one product in one warehouse. No record means
+  no stock. The first delivery creates it.
+- `available` is free to sell. `reserved` is promised to approved orders. The total is
+  their sum and is not stored, so it can never disagree.
+- An adjustment changes `available` only.
+
+**Adjusting.** One transaction claims the idempotency key, checks that the product and the
+warehouse belong to the company and are in use, changes the stock, and inserts the
+movement. Removing stock puts the condition in the update itself,
+`{ available: { $gte: quantity } }`, so two people cannot both take the last units.
+
+**History.** Each movement stores the quantity before, the change and the quantity after,
+and is refused if they do not add up. The `appendOnly` plugin refuses every update and
+delete on the model, and the API has no route for either.
+
+**Searching products.** `searchKeys` holds the lowercase words of the name and SKU. Each
+typed word must match the start of one of them. The pattern is anchored and escaped, so
+it can use the index. A word in the middle of another is not found.
+
+**Paging.** The product list uses page numbers. History continues from the last entry
+instead, so deep pages stay fast and new entries do not shift them.
+
+**Stock totals in the product list.** Totals are joined after one page has been chosen.
+Filtering by warehouse or low stock, or sorting by available stock, needs the join for
+every matching product first. That is fine for thousands of products; far beyond that,
+the total should be stored on the product.
+
+## Stock rules for orders *(planned)*
 
 | Action | Order status | Available | Reserved |
 |---|---|---|---|
@@ -123,7 +158,7 @@ with `503 SERVICE_UNAVAILABLE` and change nothing. Retrying later is safe.
 **Last line of defence.** A collection validator requires `available` and `reserved`
 to be integers of at least 0, whatever the application does.
 
-## Stock movement uniqueness
+## Stock movement uniqueness *(planned)*
 
 The unique index applies only to movements that have an `orderId`:
 
@@ -139,7 +174,8 @@ The unique index applies only to movements that have an `orderId`:
 ## Idempotency
 
 The browser creates one key per user action and reuses it for retries. The server
-stores the key with a SHA-256 hash of the method, path and validated body.
+stores the key with a SHA-256 hash of the operation and its validated input. Keys belong to
+one user and are kept for 24 hours.
 
 | Situation | Result |
 |---|---|
@@ -147,4 +183,4 @@ stores the key with a SHA-256 hash of the method, path and validated body.
 | Same key, different request | `422 IDEMPOTENCY_KEY_REUSED` |
 | Same key, at the same moment | The unique index makes one conflict; its retry finds the saved response |
 | First attempt failed | The key rolled back with everything else, so a retry runs normally |
-| New key, order already changed | `409 CONFLICT` from the status condition |
+| New key, order already changed *(planned)* | `409 CONFLICT` from the status condition |

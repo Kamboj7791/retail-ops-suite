@@ -9,10 +9,10 @@ supply retail stores, with one login, one database and one set of stock rules.
 |---|---|
 | Project setup, database layer, error handling, CI configuration | Done |
 | Sign-in, roles, company separation, team management | Done |
-| Inventory | Not started |
+| Inventory: products, warehouses, stock adjustments, history | Done |
 | Orders | Not started |
 | Stock reservation rules | Not started (design in [docs/database.md](docs/database.md)) |
-| Dashboard | Not started |
+| Company dashboard (orders and revenue) | Not started |
 | Brand page (Saanjh) | Not started |
 | AI assistant | Not started |
 
@@ -24,7 +24,7 @@ Requires Node.js 22 or newer. MongoDB does not need to be installed.
 npm ci
 cp .env.example .env.local   # then fill in AUTH_SECRET and SEED_PASSWORD
 npm run db:dev      # terminal 1: local MongoDB replica set on port 27018
-npm run db:seed     # terminal 2: demo companies and users
+npm run db:seed     # terminal 2: demo companies, products and stock
 npm run dev         # terminal 2: http://localhost:3000
 ```
 
@@ -40,8 +40,11 @@ Every account uses the `SEED_PASSWORD` you chose. The companies and people are f
 | Sales | `sales@meridian.example` | `sales@kaveri.example` |
 | Warehouse | `warehouse@meridian.example` | `warehouse@kaveri.example` |
 
-Running `npm run db:seed` again restores these accounts and signs them out. It deletes
-nothing.
+Each company gets 120 products, its own warehouses (3 and 2) and 90 days of stock
+history. The figures are the same on every machine; dates count back from today.
+
+Running `npm run db:seed` again restores the accounts and signs them out. A company that
+already has products keeps its inventory exactly as it is. The seed deletes nothing.
 
 ### Commands
 
@@ -51,7 +54,7 @@ nothing.
 | `npm run typecheck` | Route types, then TypeScript |
 | `npm test` | Unit and integration tests |
 | `npm run build` | Production build; needs no secrets |
-| `npm run db:seed` | Create indexes, demo companies and users |
+| `npm run db:seed` | Create indexes and any missing demo data |
 | `npm run db:indexes` | Create missing collections and indexes only |
 
 Integration tests start a real MongoDB replica set, because transactions do not
@@ -88,6 +91,13 @@ never print its value.
   from the database on every request, so signing out, deactivation and role changes apply
   at once. This costs two indexed lookups per request.
 - **Another company's record gives 404, not 403.** A 403 would confirm that it exists.
+- **Low stock counts all warehouses together.** A product is low when its available stock
+  in the whole company is at or below its reorder level.
+- **The reason decides the direction.** People choose "Damaged" or "Goods received" and
+  enter a positive number, so nobody can add stock while recording damage.
+- **Stock history cannot be edited.** A mistake is corrected with another adjustment, and
+  both stay visible.
+- **Products are archived, not deleted.** Their stock and history remain.
 - **Money is stored as whole paise.** No floating-point rounding.
 - **Indexes are not built on connect.** Each cold start would otherwise repeat the work.
   Run `npm run db:indexes` (or `db:seed`) once on every new database: unique emails and
@@ -119,6 +129,13 @@ and its lint configuration needs TypeScript below 6.1 and ESLint 9.
   nonces, which would stop pages from being served statically.
 - After a connection is lost mid-transaction, the affected records can refuse writes for
   up to a minute. See "Lost connections" in [docs/database.md](docs/database.md).
+- Reserved stock is always 0 until orders exist. There is no transfer between warehouses:
+  record it as a removal in one and a receipt in the other.
+- History is protected by the application. Someone with direct write access to the
+  database could still change it; preventing that needs a database user limited to
+  inserting into `stockmovements`.
+- If an empty warehouse is deactivated in the same instant as a delivery to it, both can
+  succeed. The stock is correct and visible, and the warehouse can be activated again.
 - Light theme only.
 
 ## Credits

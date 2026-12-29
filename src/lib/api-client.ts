@@ -1,21 +1,41 @@
-type ErrorBody = { error?: { message?: string } };
+type ErrorBody = { error?: { message?: string; details?: { fields?: { path: string; message: string }[] } } };
 
-/** Sends a change to the API. Throws an Error whose message can be shown to the user. */
-export async function sendJson(method: "POST" | "PATCH", path: string, body: unknown): Promise<unknown> {
+/** The message can be shown to the user. `fields` holds one message per wrong field. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly fields: Record<string, string> = {},
+  ) {
+    super(message);
+  }
+}
+
+type Options = { idempotencyKey?: string };
+
+/** Sends a change to the API. Throws an ApiError when it was refused or could not be sent. */
+export async function sendJson<Result = unknown>(
+  method: "POST" | "PATCH",
+  path: string,
+  body: unknown,
+  { idempotencyKey }: Options = {},
+): Promise<Result> {
   let response: Response;
   try {
     response = await fetch(path, {
       method,
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...(idempotencyKey && { "idempotency-key": idempotencyKey }) },
       body: JSON.stringify(body),
     });
   } catch {
-    throw new Error("Could not reach the server. Check your connection and try again.");
+    throw new ApiError("Could not reach the server. Check your connection and try again.");
   }
 
   const result: unknown = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error((result as ErrorBody | null)?.error?.message ?? "Something went wrong. Please try again.");
+    const error = (result as ErrorBody | null)?.error;
+    // Reversed, so that the first message about a field wins.
+    const fields = [...(error?.details?.fields ?? [])].reverse().map(({ path, message }) => [path, message]);
+    throw new ApiError(error?.message ?? "Something went wrong. Please try again.", Object.fromEntries(fields));
   }
-  return result;
+  return result as Result;
 }
