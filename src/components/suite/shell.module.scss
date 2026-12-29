@@ -79,20 +79,21 @@
 
 .apps {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 0.25rem;
   padding: 0.25rem;
   border-radius: var(--radius);
   background: var(--muted);
 
+  // Four apps side by side: icon above name.
   a {
     display: flex;
-    gap: 0.4375rem;
+    flex-direction: column;
+    gap: 0.25rem;
     align-items: center;
-    justify-content: center;
-    padding: 0.4375rem 0.25rem;
+    padding: 0.4375rem 0;
     border-radius: calc(var(--radius) - 3px);
-    font-size: 0.8125rem;
+    font-size: 0.75rem;
     font-weight: 500;
     color: var(--muted-foreground);
 
@@ -110,16 +111,13 @@
       color: var(--foreground);
     }
 
-    // The sidebar is narrow: icon above name.
-    @include from("lg") {
-      flex-direction: column;
-      gap: 0.25rem;
-      font-size: 0.75rem;
+    svg {
+      width: 1.0625rem;
+      height: 1.0625rem;
+    }
 
-      svg {
-        width: 1.0625rem;
-        height: 1.0625rem;
-      }
+    @include from("lg") {
+      font-size: 0.6875rem;
     }
   }
 }

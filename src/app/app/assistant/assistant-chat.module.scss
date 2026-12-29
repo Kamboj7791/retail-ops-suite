@@ -1,0 +1,97 @@
+.chat {
+  max-width: 44rem;
+  margin-top: 1.5rem;
+}
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  button {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--input);
+    border-radius: var(--radius);
+    background: var(--card);
+    font-size: 0.875rem;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 1px;
+    }
+  }
+}
+
+.exchanges {
+  display: grid;
+  gap: 1.75rem;
+
+  li {
+    display: grid;
+    gap: 0.5rem;
+    justify-items: start;
+  }
+}
+
+.question {
+  justify-self: end;
+  max-width: 85%;
+  padding: 0.5rem 0.875rem;
+  border-radius: 0.875rem 0.875rem 0.25rem 0.875rem;
+  background: var(--accent);
+  color: var(--accent-foreground);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.sources,
+.waiting,
+.hint {
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+
+.answer {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.error {
+  font-size: 0.9375rem;
+  color: var(--destructive);
+}
+
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: end;
+  margin-top: 1.5rem;
+
+  textarea {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--input);
+    border-radius: calc(var(--radius) - 2px);
+    background: var(--card);
+    font-size: 1rem;
+    line-height: 1.5;
+    resize: vertical;
+
+    &:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 1px;
+    }
+  }
+}
+
+.hint {
+  margin-top: 0.5rem;
+}
