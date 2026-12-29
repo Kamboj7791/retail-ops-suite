@@ -10,8 +10,8 @@ supply retail stores, with one login, one database and one set of stock rules.
 | Project setup, database layer, error handling, CI configuration | Done |
 | Sign-in, roles, company separation, team management | Done |
 | Inventory: products, warehouses, stock adjustments, history | Done |
-| Orders | Not started |
-| Stock reservation rules | Not started (design in [docs/database.md](docs/database.md)) |
+| Customers and orders: drafts, approval workflow, history | Done |
+| Stock reservation, packing, dispatch | Not started (design in [docs/database.md](docs/database.md)) |
 | Company dashboard (orders and revenue) | Not started |
 | Brand page (Saanjh) | Not started |
 | AI assistant | Not started |
@@ -24,7 +24,7 @@ Requires Node.js 22 or newer. MongoDB does not need to be installed.
 npm ci
 cp .env.example .env.local   # then fill in AUTH_SECRET and SEED_PASSWORD
 npm run db:dev      # terminal 1: local MongoDB replica set on port 27018
-npm run db:seed     # terminal 2: demo companies, products and stock
+npm run db:seed     # terminal 2: demo companies, stock and orders
 npm run dev         # terminal 2: http://localhost:3000
 ```
 
@@ -41,10 +41,14 @@ Every account uses the `SEED_PASSWORD` you chose. The companies and people are f
 | Warehouse | `warehouse@meridian.example` | `warehouse@kaveri.example` |
 
 Each company gets 120 products, its own warehouses (3 and 2) and 90 days of stock
-history. The figures are the same on every machine; dates count back from today.
+history, plus 40 customers and 60 orders. The figures are the same on every machine; dates
+count back from today. The seeded orders are drafts, waiting for approval, rejected or
+cancelled. None is approved, because approval does not reserve stock yet.
 
 Running `npm run db:seed` again restores the accounts and signs them out. A company that
-already has products keeps its inventory exactly as it is. The seed deletes nothing.
+already has products keeps its inventory exactly as it is, and one that already has
+customers or orders keeps those. Products from before GST rates existed get 18%. The seed
+deletes nothing.
 
 ### Commands
 
@@ -91,6 +95,15 @@ never print its value.
   from the database on every request, so signing out, deactivation and role changes apply
   at once. This costs two indexed lookups per request.
 - **Another company's record gives 404, not 403.** A 403 would confirm that it exists.
+- **An order freezes when it is submitted.** Prices, GST rates and customer details are
+  copied from the database, never taken from the browser. If a price changed since the draft
+  was saved, submitting stops until someone saves the draft again and sees the new total.
+- **GST is one line.** Each product has its own rate, 18% unless changed. There is no split
+  into CGST, SGST and IGST.
+- **One discount per order,** at most 50%, taken off before GST.
+- **Rejected orders are final.** To change an order that is waiting, withdraw it to draft.
+- **Admins may approve their own orders.** A small company may have only one admin. The
+  history shows who did what.
 - **Low stock counts all warehouses together.** A product is low when its available stock
   in the whole company is at or below its reorder level.
 - **The reason decides the direction.** People choose "Damaged" or "Goods received" and
@@ -120,6 +133,11 @@ and its lint configuration needs TypeScript below 6.1 and ESLint 9.
 
 ## Known gaps
 
+- **Approval checks stock but does not reserve it.** Two orders for the same last units can
+  both be approved, and approved orders do not lower available stock. Do not use the order
+  module for real sales until stock reservation is added.
+- Approved orders cannot be packed, dispatched or cancelled yet, because each of those has
+  to move stock.
 - Signing out ends the current session only. There is no "sign out everywhere" button yet;
   deactivating a user has that effect.
 - Users cannot change or reset a password yet, and admins cannot add users.
@@ -129,7 +147,7 @@ and its lint configuration needs TypeScript below 6.1 and ESLint 9.
   nonces, which would stop pages from being served statically.
 - After a connection is lost mid-transaction, the affected records can refuse writes for
   up to a minute. See "Lost connections" in [docs/database.md](docs/database.md).
-- Reserved stock is always 0 until orders exist. There is no transfer between warehouses:
+- Reserved stock is always 0 until approval reserves stock. There is no transfer between warehouses:
   record it as a removal in one and a receipt in the other.
 - History is protected by the application. Someone with direct write access to the
   database could still change it; preventing that needs a database user limited to
