@@ -4,7 +4,7 @@ import { FilterForm } from "@/components/suite/filter-form";
 import styles from "@/components/suite/page.module.scss";
 import table from "@/components/suite/table.module.scss";
 import { buttonVariants } from "@/components/ui/button";
-import { ADJUSTMENT_TYPES, ADJUSTMENTS } from "@/lib/inventory";
+import { MOVEMENT_TYPES, movementLabel } from "@/lib/inventory";
 import { requirePageContext } from "@/server/auth/context";
 import { readPageQuery, type SearchParams } from "@/server/http/read-query";
 import { listMovements } from "@/server/modules/inventory/movements";
@@ -39,9 +39,9 @@ export default async function MovementsPage({ searchParams }: { searchParams: Se
         </select>
         <select name="type" aria-label="Type of change" defaultValue={query.type ?? ""}>
           <option value="">All changes</option>
-          {ADJUSTMENT_TYPES.map((type) => (
+          {MOVEMENT_TYPES.map((type) => (
             <option key={type} value={type}>
-              {ADJUSTMENTS[type].label}
+              {movementLabel(type)}
             </option>
           ))}
         </select>

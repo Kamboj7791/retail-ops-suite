@@ -1,6 +1,6 @@
 import "server-only";
 import { Types } from "mongoose";
-import { type AdjustmentType, PAGE_SIZE } from "@/lib/inventory";
+import { type MovementType, PAGE_SIZE } from "@/lib/inventory";
 import type { RequestContext } from "@/server/auth/context";
 import { authorize } from "@/server/auth/permissions";
 import { ProductModel } from "@/server/db/models/product";
@@ -14,13 +14,17 @@ import type { ListMovementsQuery } from "./schema";
 export type MovementSummary = {
   id: string;
   createdAt: string;
-  type: AdjustmentType;
+  type: MovementType;
   product: { id: string; name: string; sku: string };
   warehouse: { id: string; code: string };
   user: string;
   previousQuantity: number;
   quantityChange: number;
   newQuantity: number;
+  previousReserved: number;
+  reservedChange: number;
+  newReserved: number;
+  order: { id: string; number: string } | null;
   reason: string;
 };
 
@@ -71,6 +75,10 @@ export async function listMovements(
         previousQuantity: row.previousQuantity,
         quantityChange: row.quantityChange,
         newQuantity: row.newQuantity,
+        previousReserved: row.previousReserved ?? 0,
+        reservedChange: row.reservedChange ?? 0,
+        newReserved: row.newReserved ?? 0,
+        order: row.orderId ? { id: String(row.orderId), number: row.orderNumber ?? "" } : null,
         reason: row.reason,
       };
     }),

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ADJUSTMENT_TYPES } from "@/lib/inventory";
+import { ADJUSTMENT_TYPES, MOVEMENT_TYPES } from "@/lib/inventory";
 import { idSchema } from "../shared-schemas";
 
 export const adjustStockSchema = z.strictObject({
@@ -16,7 +16,7 @@ export const adjustStockSchema = z.strictObject({
 export const listMovementsSchema = z.strictObject({
   product: idSchema.optional(),
   warehouse: idSchema.optional(),
-  type: z.enum(ADJUSTMENT_TYPES).optional(),
+  type: z.enum(MOVEMENT_TYPES).optional(),
   /** Continue after this movement: "<time>_<id>", from `next` of the previous page. */
   after: z
     .string()
