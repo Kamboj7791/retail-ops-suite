@@ -190,6 +190,7 @@ describe("indexes", () => {
     expect(await keys("inventory")).toEqual(["companyId,productId,warehouseId unique", "companyId,warehouseId,productId"]);
     expect(await keys("stockmovements")).toEqual([
       "companyId,createdAt,_id", "companyId,productId,createdAt,_id", "companyId,warehouseId,createdAt,_id",
+      "companyId,type,createdAt,_id",
       "companyId,orderId,type,productId,warehouseId unique",
     ]);
     expect(await keys("idempotencykeys")).toEqual(["companyId,userId,key unique", "createdAt ttl"]);
@@ -221,5 +222,7 @@ describe("indexes", () => {
     const newest = { createdAt: -1, _id: -1 } as const;
     expect(await examined(StockMovementModel.find(scoped(company.admin)).sort(newest).limit(25).lean())).toBe(25);
     expect(await examined(StockMovementModel.find(scoped(company.admin, { productId })).sort(newest).limit(25).lean())).toBe(20);
+    // Nothing of this type exists, so nothing should be read to find that out.
+    expect(await examined(StockMovementModel.find(scoped(company.admin, { type: "DAMAGE" as const })).sort(newest).limit(25).lean())).toBe(0);
   });
 });

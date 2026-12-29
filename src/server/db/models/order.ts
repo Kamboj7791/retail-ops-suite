@@ -214,6 +214,7 @@ orderSchema.index({ companyId: 1, number: 1 }, { unique: true });
 orderSchema.index({ companyId: 1, createdAt: -1, _id: -1 });
 orderSchema.index({ companyId: 1, status: 1, createdAt: -1, _id: -1 });
 orderSchema.index({ companyId: 1, status: 1, totalPaise: -1, _id: -1 });
+orderSchema.index({ companyId: 1, totalPaise: -1, _id: -1 });
 orderSchema.index({ companyId: 1, customerId: 1, createdAt: -1, _id: -1 });
 orderSchema.index({ companyId: 1, searchKeys: 1 });
 
