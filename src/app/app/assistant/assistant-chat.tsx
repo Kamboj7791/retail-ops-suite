@@ -18,7 +18,10 @@ export function AssistantChat({ questions }: { questions: string[] }) {
   const busy = last?.state === "asking";
 
   useEffect(() => () => running.current?.abort(), []);
-  useEffect(() => end.current?.scrollIntoView({ block: "nearest" }), [last?.answer, last?.sources.length, last?.state]);
+  useEffect(() => {
+    // Braces, because newer browsers return a promise here and React would take it for a cleanup function.
+    end.current?.scrollIntoView({ block: "nearest" });
+  }, [last?.answer, last?.sources.length, last?.state]);
 
   async function ask(question: string, earlier = exchanges) {
     if (busy || !question.trim()) return;
