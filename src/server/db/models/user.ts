@@ -1,5 +1,6 @@
 import "server-only";
 import mongoose, { type Model, Schema, type Types } from "mongoose";
+import { emailSchema, normalizeEmail } from "@/server/auth/email";
 import { ROLES, type Role } from "@/server/auth/permissions";
 import { tenantScope } from "../tenant-scope";
 
@@ -19,7 +20,13 @@ export type User = {
 const userSchema = new Schema<User>(
   {
     name: { type: String, required: true, trim: true, maxlength: 120 },
-    email: { type: String, required: true, lowercase: true, trim: true, maxlength: 254 },
+    // The setter runs on creates, updates and filters alike.
+    email: {
+      type: String,
+      required: true,
+      set: normalizeEmail,
+      validate: { validator: (email: string) => emailSchema.safeParse(email).success, message: "Invalid email address." },
+    },
     // Never loaded unless a query asks for it by name.
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: ROLES, required: true },
