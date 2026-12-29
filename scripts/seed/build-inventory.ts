@@ -101,13 +101,14 @@ export function buildInventory(
       move(
         "RECEIPT",
         runningLow
-          ? random.integer(1, Math.max(1, Math.floor(level / (warehouses.length * 1.5))))
+          ? random.integer(1, Math.floor(level / warehouses.length))
           : random.integer(level * 2, level * 7),
         "Opening stock",
       );
-      const events = random.integer(1, 5);
-      for (let i = 0; i < events; i += 1) {
-        time += random.integer(DAY, Math.floor((HISTORY_DAYS * DAY) / 7));
+      const events = runningLow ? random.integer(0, 2) : random.integer(1, 5);
+      for (let left = events; left > 0; left -= 1) {
+        // Spread over the time that is left, so the history reaches up to today.
+        time += random.integer(1, Math.floor((now.getTime() - time) / left));
         const type = runningLow
           ? random.pick<AdjustmentType>(["DAMAGE", "COUNT_SHORTAGE"])
           : random.pick<AdjustmentType>(["RECEIPT", "RECEIPT", "RECEIPT", "RETURN", "DAMAGE", "COUNT_SHORTAGE", "COUNT_SURPLUS"]);
