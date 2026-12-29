@@ -35,7 +35,11 @@
       width: 17rem;
     }
 
-    input[type="search"],
+    input[type="number"] {
+      width: 7.5rem;
+    }
+
+    input,
     select {
       height: 2.25rem;
       font-size: 0.875rem;

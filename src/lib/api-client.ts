@@ -37,12 +37,35 @@ export async function sendJson<Result = unknown>(
     throw new ApiError("Could not reach the server. Check your connection and try again.");
   }
 
-  const result: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
-    const error = (result as ErrorBody | null)?.error;
-    // Reversed, so that the first message about a field wins.
-    const fields = [...(error?.details?.fields ?? [])].reverse().map(({ path, message }) => [path, message]);
-    throw new ApiError(error?.message ?? "Something went wrong. Please try again.", Object.fromEntries(fields));
+  if (!response.ok) throw await readError(response);
+  return (await response.json().catch(() => null)) as Result;
+}
+
+/** Sends a question and passes on the answer line by line. Every line is a JSON value. */
+export async function* streamJson<Line>(path: string, body: unknown, signal: AbortSignal): AsyncGenerator<Line> {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!response.ok || !response.body) throw await readError(response);
+
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let rest = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    const lines = (rest + value).split("\n");
+    // The last line may continue in the next piece.
+    rest = lines.pop()!;
+    for (const line of lines) if (line) yield JSON.parse(line) as Line;
   }
-  return result as Result;
+}
+
+async function readError(response: Response): Promise<ApiError> {
+  const error = ((await response.json().catch(() => null)) as ErrorBody | null)?.error;
+  // Reversed, so that the first message about a field wins.
+  const fields = [...(error?.details?.fields ?? [])].reverse().map(({ path, message }) => [path, message]);
+  return new ApiError(error?.message ?? "Something went wrong. Please try again.", Object.fromEntries(fields));
 }

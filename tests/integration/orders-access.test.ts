@@ -112,6 +112,32 @@ describe("roles", () => {
   });
 });
 
+describe("what orders are worth", () => {
+  it("never reaches the warehouse, not even through sorting or filtering", async () => {
+    const { id } = await ours.order(ours.sales);
+    await act(ours.sales, id, "SUBMIT");
+    await act(ours.admin, id, "APPROVE");
+    const MONEY = /"(?:unitPricePaise|totalPaise|subtotalPaise|taxPaise|discountPaise|grossPaise)":\d/;
+
+    as(ours.staff);
+    const seen = [await call(orders.GET), await call(order.GET, { params: { id } })];
+    for (const { status, body } of seen) {
+      expect(status).toBe(200);
+      expect(JSON.stringify(body)).not.toMatch(MONEY);
+    }
+    expect(seen[1]!.body.order).toMatchObject({ amounts: null, items: [{ quantity: 2, price: null }] });
+    for (const query of ["?min=1", "?max=0", "?sort=total"]) {
+      expect((await call(orders.GET, { query })).status, query).toBe(403);
+    }
+
+    as(ours.sales);
+    expect((await call(order.GET, { params: { id } })).body.order).toMatchObject({
+      amounts: { totalPaise: 23_600 }, items: [{ price: { unitPricePaise: 10_000, totalPaise: 23_600 } }],
+    });
+    await act(ours.admin, id, "CANCEL");
+  });
+});
+
 describe("company separation", () => {
   it("answers 404 for another company's customer, order, product or warehouse", async () => {
     const before = await storedOrder(theirs.admin, theirOrder);
@@ -260,6 +286,17 @@ describe("the order list", () => {
     const [one, two] = [await list("?sort=total"), await list("?sort=total&page=2")];
     expect(new Set([...one.orders, ...two.orders].map((row: { id: string }) => row.id)).size).toBe(50);
 
+    // Totals run from ₹0 to ₹60 in steps of ₹10. Both ends count.
+    expect((await list("?min=30&max=40")).orders.every((row: { totalPaise: number }) => [3000, 4000].includes(row.totalPaise))).toBe(true);
+    expect((await list("?min=30&max=40")).total).toBe(await OrderModel.countDocuments(scoped(shop.admin, { totalPaise: { $in: [3000, 4000] } })));
+    expect((await list("?status=SUBMITTED&min=60")).total).toBe(
+      await OrderModel.countDocuments(scoped(shop.admin, { status: "SUBMITTED" as const, totalPaise: { $gte: 6000 } })),
+    );
+    expect(await list("?min=300")).toMatchObject({ total: 0 });
+    for (const query of ["?min=-1", "?max=1.5", "?min=abc", "?min[$gt]=1"]) {
+      expect((await call(orders.GET, { query })).status, query).toBe(400);
+    }
+
     const examined = async (query: { explain: (level: "executionStats") => unknown }) =>
       ((await query.explain("executionStats")) as { executionStats: { totalDocsExamined: number } }).executionStats.totalDocsExamined;
     const newest = { createdAt: -1, _id: -1 } as const;
@@ -268,6 +305,7 @@ describe("the order list", () => {
     expect(await examined(OrderModel.find({ ...mine, status: "SUBMITTED" }).sort(newest).limit(25).lean())).toBe(25);
     expect(await examined(OrderModel.find({ ...mine, status: "SUBMITTED" }).sort({ totalPaise: -1, _id: -1 }).limit(25).lean())).toBe(25);
     expect(await examined(OrderModel.find({ ...mine, ...searchFilter("rare") }).lean())).toBe(20);
+    expect(await examined(OrderModel.find({ ...mine, totalPaise: { $gte: 6000 } }).sort({ totalPaise: -1, _id: -1 }).limit(25).lean())).toBe(25);
   });
 
   it("creates the documented indexes", async () => {
@@ -276,7 +314,7 @@ describe("the order list", () => {
     expect(await keys("customers")).toEqual(["companyId,code unique", "companyId,status,name,_id", "companyId,searchKeys"]);
     expect(await keys("orders")).toEqual([
       "companyId,number unique", "companyId,createdAt,_id", "companyId,status,createdAt,_id",
-      "companyId,status,totalPaise,_id", "companyId,customerId,createdAt,_id", "companyId,searchKeys",
+      "companyId,status,totalPaise,_id", "companyId,totalPaise,_id", "companyId,customerId,createdAt,_id", "companyId,searchKeys",
     ]);
   });
 });

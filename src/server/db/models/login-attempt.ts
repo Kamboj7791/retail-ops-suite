@@ -1,7 +1,10 @@
 import "server-only";
 import mongoose, { type InferSchemaType, type Model, Schema } from "mongoose";
 
-/** Failure counters for sign-in. Not company data: they exist before a user is known. */
+/**
+ * Counters that limit how often something may happen: failed sign-ins, and questions to the
+ * assistant. Not company data: sign-in counts before a user is known.
+ */
 const loginAttemptSchema = new Schema(
   {
     /** A hash, so the collection holds no email or IP addresses. */

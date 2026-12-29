@@ -10,7 +10,7 @@ flowchart TD
   Pages --> Ctx["Request context: user, company, role"]
   API --> Ctx
   Ctx --> Services["Services: every business rule"]
-  Chat["Assistant tools, read-only (planned)"] --> Services
+  Chat["Assistant tools, read-only"] --> Services
   API --> Chat
   Chat <--> OpenRouter
   Services --> Tx["withTransaction"]
@@ -86,6 +86,16 @@ existing order also sends the `version` it was based on; an old version gives 40
 
 Pages keep their filters in the address, so a filtered list can be shared and the back
 button works. A wrong filter in a page address is ignored; in the API it is an error.
+
+## Dashboard and assistant API
+
+| Request | Purpose | Roles |
+|---|---|---|
+| `GET /api/v1/dashboard?days=7\|30\|90` | Every figure on the home page | All; Warehouse without amounts and sales |
+| `POST /api/v1/assistant` | Ask a question; the answer is streamed | All |
+
+In `GET /api/v1/orders`, `min` and `max` filter by total in whole rupees. Warehouse gets 403
+for these and for sorting by total, because the result would reveal the amounts.
 
 ## Order workflow
 
@@ -180,16 +190,70 @@ Only hashes of emails and addresses are stored.
 | Create, edit and submit orders | any | own | |
 | Approve, reject, cancel after approval | ✓ | | |
 | Pack, dispatch, mark delivered | ✓ | | ✓ |
-| View revenue | ✓ | ✓ | |
-
-Viewing revenue is defined, and takes effect when the dashboard is built.
+| View revenue and order amounts | ✓ | ✓ | |
+| Ask the assistant | ✓ | ✓ | ✓ |
+| View the assistant's usage | ✓ | | |
 
 Admins cannot change their own role or access, and two admins cannot remove each other at
 the same moment, so a company always keeps an admin.
 
-## Assistant *(planned)*
+## Dashboard
 
-The model chooses from a fixed list of read-only tools. It never supplies a query, a
-collection name or a company. Each tool checks the user's role, validates its
-arguments, calls a normal service with the user's own context and caps its results.
-A tool the role may not use is not offered to the model, and is refused if called.
+`src/server/modules/dashboard` combines reports that belong to their own domains: order totals
+and sales in `orders/reports.ts`, the run-out forecast in `inventory/run-out.ts`. The
+assistant uses the same reports, so both give the same figures.
+
+- **Order value:** approved, packed, dispatched and delivered orders, with GST.
+- **Pending value:** drafts and submitted orders.
+- **Sales trend and top products:** the same orders as order value, by the day they were created,
+  in Indian time.
+- **Days left:** available stock ÷ average daily dispatches over the last 30 days.
+
+For a role without `metrics:revenue` the server does not run the sales queries at all.
+
+## Assistant
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant S as Assistant service
+  participant M as OpenRouter
+  participant T as Tool and its service
+  B->>S: Question and the last messages
+  S->>S: Sign-in, role, input, rate limit
+  S->>M: Messages and the tools this role may use
+  M-->>S: Wants a tool, with arguments
+  S->>T: Validated arguments, the user's own context
+  T-->>S: Short result, limited to one company
+  S->>M: The result
+  M-->>B: Answer, piece by piece
+  S->>S: Record tokens and outcome
+```
+
+| Tool | Reads | Roles |
+|---|---|---|
+| `low_stock_products` | Products at or below their reorder level | All |
+| `products_running_out` | Run-out forecast | All |
+| `search_products` | Products by name or SKU | All |
+| `warehouse_stock` | Units per warehouse | All |
+| `order_totals` | Orders per status, and their value | All; amounts for Admin, Sales |
+| `search_orders` | Orders by status, customer, value, date | All; Warehouse as in the order list |
+| `order_details` | One order by number | All; Warehouse as in the order list |
+| `sales_report` | Sales and top products | Admin, Sales |
+| `search_customers` | Customers, without contact details | Admin, Sales |
+
+- **It cannot change anything.** No tool writes. This does not depend on the model obeying its
+  instructions: an instruction hidden in a customer name has nothing to call.
+- **The model never supplies a query, a collection name or a company.** Arguments pass a strict
+  schema, and the company comes from the signed-in user.
+- **Roles are checked twice.** A tool the role may not use is not offered, and is refused
+  if the model asks for it anyway. The service then checks again.
+- **Limits.** 8 questions per 5 minutes and 60 per day for each user, counted in MongoDB. Per
+  question: 5 requests to the model, 4 tools per request, 2,000 answer tokens, 50 seconds.
+- **Failures.** OpenRouter tries the fallback models by itself. If all fail, the user reads
+  whether the service is busy, too slow or not available, and can ask again. Provider messages
+  go to the server log only.
+- **Streaming.** One JSON event per line. "Stop", or leaving the page, also stops the model.
+- **Usage.** `aiusagelogs` keeps the user, model, tokens and outcome of each question, never its
+  text. Admins see their company's total.
+- **Output.** Shown as plain text, never as HTML.

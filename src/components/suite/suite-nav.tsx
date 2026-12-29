@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentType } from "react";
-import { LuBoxes, LuClipboardList, LuHouse } from "react-icons/lu";
+import { LuBoxes, LuClipboardList, LuHouse, LuMessagesSquare } from "react-icons/lu";
 import { NavLink } from "./nav-link";
 import styles from "./shell.module.scss";
 
@@ -18,7 +18,7 @@ export function SuiteNav({ canManageTeam, canManageCustomers, canFulfil }: Suite
     name: "Home",
     icon: LuHouse,
     paths: ["/app"],
-    links: [["/app", "Start", true], ...(canManageTeam ? [["/app/team", "Team"] as [string, string]] : [])],
+    links: [["/app", "Dashboard", true], ...(canManageTeam ? [["/app/team", "Team"] as [string, string]] : [])],
   };
   const others: App[] = [
     {
@@ -41,6 +41,12 @@ export function SuiteNav({ canManageTeam, canManageCustomers, canFulfil }: Suite
         ...(canFulfil ? [["/app/fulfilment", "Fulfilment"] as [string, string]] : []),
         ...(canManageCustomers ? [["/app/customers", "Customers"] as [string, string]] : []),
       ],
+    },
+    {
+      name: "Assistant",
+      icon: LuMessagesSquare,
+      paths: ["/app/assistant"],
+      links: [["/app/assistant", "Ask a question"]],
     },
   ];
   const isIn = ({ paths }: App) => paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));

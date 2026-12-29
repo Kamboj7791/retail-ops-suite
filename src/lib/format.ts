@@ -7,6 +7,14 @@ const DATE_TIME = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata",
 });
 
+const WHOLE_RUPEES = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+// The text is already a day in India, so no time zone may shift it.
+const DAY = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+
+/** For sums in overviews, where paise are only noise. */
+export const formatRupees = (paise: number) => WHOLE_RUPEES.format(paise / 100);
+/** "2026-12-29" as "29 Dec". */
+export const formatDay = (day: string) => DAY.format(new Date(day));
 export const formatPaise = (paise: number) => RUPEES.format(paise / 100);
 export const formatNumber = (value: number) => NUMBER.format(value);
 export const formatChange = (value: number) => `${value > 0 ? "+" : "−"}${NUMBER.format(Math.abs(value))}`;

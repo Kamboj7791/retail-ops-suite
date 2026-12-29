@@ -1,0 +1,97 @@
+.chart {
+  margin-top: 0.75rem;
+}
+
+.top {
+  padding-bottom: 0.25rem;
+  border-bottom: 1px dashed var(--border);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+
+.bars {
+  display: flex;
+  gap: 2px;
+  height: 11rem;
+  border-bottom: 1px solid var(--border);
+
+  // The whole column reacts, not only the bar in it.
+  li {
+    position: relative;
+    display: flex;
+    flex: 1;
+    align-items: flex-end;
+    justify-content: center;
+    min-width: 0;
+
+    &:hover {
+      background: var(--muted);
+    }
+  }
+}
+
+.bar {
+  width: 100%;
+  max-width: 1.25rem;
+  border-radius: 4px 4px 0 0;
+  background: var(--chart-available);
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 1;
+  top: 0.25rem;
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--popover);
+  box-shadow: 0 6px 20px oklch(0.235 0.018 170 / 12%);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  pointer-events: none;
+  visibility: hidden;
+
+  // Towards the middle, so that it never leaves the chart.
+  [data-side="left"] > & {
+    left: calc(100% + 0.25rem);
+  }
+
+  [data-side="right"] > & {
+    right: calc(100% + 0.25rem);
+  }
+
+  li:hover > & {
+    visibility: visible;
+  }
+
+  strong {
+    font-weight: 600;
+  }
+}
+
+.days {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+
+.details {
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+
+  summary {
+    width: fit-content;
+    color: var(--primary);
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+  }
+}

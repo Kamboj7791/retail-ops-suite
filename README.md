@@ -12,9 +12,10 @@ supply retail stores, with one login, one database and one set of stock rules.
 | Inventory: products, warehouses, stock adjustments, history | Done |
 | Customers and orders: drafts, approval workflow, history | Done |
 | Stock reservation, packing, dispatch, delivery | Done |
-| Company dashboard (orders and revenue) | Not started |
+| Company dashboard: order value, sales, low stock, run-out forecast | Done |
+| AI assistant: streamed answers from live data, read-only | Done; tested with simulated model replies |
+| Deployment | Prepared, not deployed yet |
 | Brand page (Saanjh) | Not started |
-| AI assistant | Not started |
 
 ## Setup
 
@@ -100,6 +101,9 @@ TEST_MONGODB_URI="mongodb://127.0.0.1:27019/?directConnection=true" npm test
 | `AUTH_SECRET` | Yes | Encrypts session cookies; at least 32 characters |
 | `AUTH_URL` | Outside Vercel | Public address of the app |
 | `SEED_PASSWORD` | For `db:seed` | Password for every demo account; at least 12 characters |
+| `OPENROUTER_API_KEY` | For the assistant | Without it the assistant is off and everything else works |
+| `OPENROUTER_MODEL` | With the key | A model that supports tools, such as `z-ai/glm-5.3:free` |
+| `OPENROUTER_FALLBACK_MODELS` | No | Up to 3 more models, separated by commas, tried when the first fails |
 
 Variables are validated when the server starts. Messages name the variable but
 never print its value.
@@ -108,6 +112,7 @@ never print its value.
 
 - [Architecture](docs/architecture.md): layers, request flow, errors
 - [Database](docs/database.md): collections, indexes, transactions, idempotency
+- [Deployment](docs/deployment.md): Vercel, MongoDB Atlas, updates
 
 ## Key decisions
 
@@ -133,6 +138,16 @@ never print its value.
 - **Rejected orders are final.** To change an order that is waiting, withdraw it to draft.
 - **Admins may approve their own orders.** A small company may have only one admin. The
   history shows who did what.
+- **Order value counts agreed orders.** It is the total, with GST, of approved, packed,
+  dispatched and delivered orders. Drafts and submitted orders are shown apart as pending;
+  rejected and cancelled orders count nowhere.
+- **The warehouse does not see what orders are worth.** The server leaves out order amounts
+  and the prices in orders for that role, in pages, the API and the assistant. Catalogue
+  prices of products stay visible.
+- **Run-out is a simple rate.** Days left = available stock ÷ average daily dispatches over the
+  last 30 days. It is easy to check by hand, and does not know about seasons.
+- **The assistant can only read.** It has nine fixed tools that call the same services as the
+  pages, as the signed-in user. There is no tool that changes anything.
 - **Low stock counts all warehouses together.** A product is low when its available stock
   in the whole company is at or below its reorder level.
 - **The reason decides the direction.** People choose "Damaged" or "Goods received" and
@@ -182,6 +197,11 @@ and its lint configuration needs TypeScript below 6.1 and ESLint 9.
   inserting into `stockmovements`.
 - If an empty warehouse is deactivated in the same instant as a delivery to it, both can
   succeed. The stock is correct and visible, and the warehouse can be activated again.
+- The assistant forgets the conversation when the page is left. Its answers are only as good
+  as the chosen model; the figures it is given come from the database.
+- Run-out does not subtract customer returns, and a product first sold this week looks slower
+  than it is.
+- "Today" is not over yet, so the last bar of the sales chart is usually low.
 - Light theme only.
 
 ## Credits

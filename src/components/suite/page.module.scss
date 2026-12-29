@@ -109,66 +109,33 @@
   line-height: 1.55;
 }
 
-.access {
-  max-width: 40rem;
-  margin-top: 2rem;
-
-  h2 {
-    font-weight: 600;
-  }
-
-  li {
-    display: flex;
-    gap: 1rem;
-    justify-content: space-between;
-    padding: 0.625rem 0;
-    border-bottom: 1px solid var(--border);
-    font-size: 0.9375rem;
-  }
-}
-
-.yes {
-  font-weight: 500;
-  color: var(--positive);
-}
-
-.no {
-  color: var(--muted-foreground);
-}
-
-.apps {
-  max-width: 40rem;
-  margin-top: 1.5rem;
-  border-top: 1px solid var(--border);
-
-  li {
-    position: relative;
-    padding: 1rem 0;
-    border-bottom: 1px solid var(--border);
-  }
+.periods {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.1875rem;
+  border-radius: var(--radius);
+  background: var(--muted);
+  font-size: 0.8125rem;
 
   a {
-    font-size: 1.125rem;
-    font-weight: 600;
-    color: var(--primary);
-
-    // The whole row is the link.
-    &::after {
-      position: absolute;
-      inset: 0;
-      content: "";
-    }
+    padding: 0.3125rem 0.625rem;
+    border-radius: calc(var(--radius) - 3px);
+    color: var(--muted-foreground);
 
     &:hover {
-      text-decoration: underline;
-      text-underline-offset: 0.2em;
+      color: var(--foreground);
     }
-  }
 
-  p {
-    margin-top: 0.125rem;
-    font-size: 0.9375rem;
-    color: var(--muted-foreground);
+    &:focus-visible {
+      outline: 2px solid var(--ring);
+    }
+
+    &[aria-current] {
+      background: var(--card);
+      box-shadow: 0 1px 2px oklch(0.235 0.018 170 / 14%);
+      font-weight: 500;
+      color: var(--foreground);
+    }
   }
 }
 

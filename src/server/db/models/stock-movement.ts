@@ -71,6 +71,7 @@ stockMovementSchema.plugin(appendOnly);
 stockMovementSchema.index({ companyId: 1, createdAt: -1, _id: -1 });
 stockMovementSchema.index({ companyId: 1, productId: 1, createdAt: -1, _id: -1 });
 stockMovementSchema.index({ companyId: 1, warehouseId: 1, createdAt: -1, _id: -1 });
+stockMovementSchema.index({ companyId: 1, type: 1, createdAt: -1, _id: -1 });
 
 // An order reserves, releases and dispatches each product at most once, whatever the code does.
 stockMovementSchema.index(

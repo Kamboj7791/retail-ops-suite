@@ -1,0 +1,39 @@
+.skeleton {
+  display: grid;
+  gap: 0.875rem;
+
+  // Quick pages should not flicker.
+  animation: appear 200ms 150ms both;
+
+  > div {
+    border-radius: calc(var(--radius) - 2px);
+    background: var(--muted);
+    animation: breathe 1.4s ease-in-out infinite alternate;
+  }
+}
+
+.title {
+  width: 12rem;
+  height: 1.75rem;
+}
+
+.band {
+  height: 5.5rem;
+  margin-block: 0.625rem 1.25rem;
+}
+
+.row {
+  height: 2.25rem;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes breathe {
+  to {
+    opacity: 0.55;
+  }
+}

@@ -15,6 +15,8 @@ type Props = {
 };
 
 export function OrdersTable({ orders, hideCustomer = false, sorting }: Props) {
+  // The server leaves totals out for roles that may not see them.
+  const hideTotal = orders.every(({ totalPaise }) => totalPaise === null);
   const header = (label: string, sort: Sort, className?: string) =>
     sorting ? (
       <SortHeader
@@ -44,7 +46,7 @@ export function OrdersTable({ orders, hideCustomer = false, sorting }: Props) {
           <th scope="col" className={`${table.wide} ${table.number}`}>
             Products
           </th>
-          {header("Total", "total", table.number)}
+          {hideTotal ? null : header("Total", "total", table.number)}
           <th scope="col">Status</th>
         </tr>
       </thead>
@@ -60,7 +62,7 @@ export function OrdersTable({ orders, hideCustomer = false, sorting }: Props) {
             {hideCustomer ? null : <td className={table.wide}>{order.customerName}</td>}
             <td className={`${table.wide} ${table.quiet}`}>{formatDateTime(order.createdAt)}</td>
             <td className={`${table.wide} ${table.number}`}>{formatNumber(order.itemCount)}</td>
-            <td className={table.number}>{formatPaise(order.totalPaise)}</td>
+            {order.totalPaise === null ? null : <td className={table.number}>{formatPaise(order.totalPaise)}</td>}
             <td>
               {order.hasProblem ? <Badge tone="critical">Problem reported</Badge> : <OrderBadge status={order.status} />}
             </td>

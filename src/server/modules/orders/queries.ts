@@ -4,7 +4,7 @@ import { PAGE_SIZE, SYSTEM_NAME } from "@/lib/inventory";
 import type { OrderAction, OrderStatus, ProductQuantity } from "@/lib/orders";
 import type { OrderTotals } from "@/lib/pricing";
 import type { RequestContext } from "@/server/auth/context";
-import { authorize } from "@/server/auth/permissions";
+import { authorize, can } from "@/server/auth/permissions";
 import { type Order, type OrderCustomer, OrderModel, type Shipment } from "@/server/db/models/order";
 import { ProductModel } from "@/server/db/models/product";
 import { UserModel } from "@/server/db/models/user";
@@ -22,7 +22,8 @@ export type OrderSummary = {
   status: OrderStatus;
   customerName: string;
   itemCount: number;
-  totalPaise: number;
+  /** Null for roles that may not see what orders are worth. */
+  totalPaise: number | null;
   createdAt: string;
   /** Damaged or missing units were reported, and nobody has dealt with it yet. */
   hasProblem: boolean;
@@ -34,7 +35,15 @@ const SORT_FIELDS = { date: "createdAt", total: "totalPaise" } as const;
 
 export async function listOrders(context: RequestContext, query: ListOrdersQuery): Promise<OrderPage> {
   authorize(context, "orders:read-approved");
+  const seesMoney = can(context.role, "metrics:revenue");
+  const { min, max } = query;
+  const byValue = min !== undefined || max !== undefined;
+  // Sorting or filtering by value would reveal it step by step.
+  if (byValue || query.sort === "total") authorize(context, "metrics:revenue");
   const filter = scoped(context, {
+    ...(byValue && {
+      totalPaise: { ...(min !== undefined && { $gte: min * 100 }), ...(max !== undefined && { $lte: max * 100 }) },
+    }),
     ...(query.customer && { customerId: parseId(query.customer, "Customer") }),
     ...(query.warehouse && { warehouseId: parseId(query.warehouse, "Warehouse") }),
     ...searchFilter(query.q),
@@ -58,7 +67,7 @@ export async function listOrders(context: RequestContext, query: ListOrdersQuery
       status: row.status,
       customerName: row.customer.name,
       itemCount: row.items.length,
-      totalPaise: row.totalPaise,
+      totalPaise: seesMoney ? row.totalPaise : null,
       createdAt: row.createdAt.toISOString(),
       hasProblem: hasProblem(row),
     })),
@@ -72,7 +81,14 @@ export async function listOrders(context: RequestContext, query: ListOrdersQuery
 const hasProblem = ({ status, problemItems }: Pick<Order, "status" | "problemItems">) =>
   status === "APPROVED" && problemItems !== undefined;
 
-export type OrderDetail = OrderTotals & {
+type DetailItem = Pick<Order["items"][number], "sku" | "name" | "quantity" | "taxRateBps"> & {
+  productId: string;
+  available: number;
+  /** Null for roles that may not see what orders are worth, like `amounts` below. */
+  price: { unitPricePaise: number; totalPaise: number } | null;
+};
+
+export type OrderDetail = {
   id: string;
   number: string;
   status: OrderStatus;
@@ -80,9 +96,9 @@ export type OrderDetail = OrderTotals & {
   customerId: string;
   customer: OrderCustomer;
   warehouse: { id: string; code: string; name: string };
-  discountBps: number;
+  amounts: (OrderTotals & { discountBps: number }) | null;
   notes: string;
-  items: (Omit<Order["items"][number], "productId"> & { productId: string; available: number })[];
+  items: DetailItem[];
   timeline: {
     action: Order["timeline"][number]["action"];
     from: OrderStatus | null;
@@ -112,6 +128,8 @@ export async function getOrder(context: RequestContext, id: string): Promise<Ord
     availableIn(context, order.warehouseId, order.items.map(({ productId }) => productId)),
     HOLDS_STOCK.includes(order.status) && hasReservation(context, order._id),
   ]);
+  const seesMoney = can(context.role, "metrics:revenue");
+  const { subtotalPaise, discountPaise, taxPaise, totalPaise, discountBps } = order;
   const nameOf = (userId: Types.ObjectId | null) =>
     userId === null ? SYSTEM_NAME : users.find(({ _id }) => _id.equals(userId))?.name ?? "Former user";
 
@@ -123,17 +141,17 @@ export async function getOrder(context: RequestContext, id: string): Promise<Ord
     customerId: order.customerId.toString(),
     customer: order.customer,
     warehouse: { id: order.warehouseId.toString(), code: warehouse?.code ?? "", name: warehouse?.name ?? "" },
-    discountBps: order.discountBps,
+    amounts: seesMoney ? { subtotalPaise, discountPaise, taxPaise, totalPaise, discountBps } : null,
     notes: order.notes,
     items: order.items.map((item) => ({
-      ...item,
       productId: item.productId.toString(),
+      sku: item.sku,
+      name: item.name,
+      quantity: item.quantity,
+      taxRateBps: item.taxRateBps,
       available: stock.get(item.productId.toString()) ?? 0,
+      price: seesMoney ? { unitPricePaise: item.unitPricePaise, totalPaise: item.totalPaise } : null,
     })),
-    subtotalPaise: order.subtotalPaise,
-    discountPaise: order.discountPaise,
-    taxPaise: order.taxPaise,
-    totalPaise: order.totalPaise,
     timeline: order.timeline.map(({ action, from, to, userId, approvedBy, at, reason }) => ({
       action, from, to, reason, user: nameOf(userId), approvedBy: approvedBy ? nameOf(approvedBy) : null, at: at.toISOString(),
     })),
@@ -150,7 +168,8 @@ export async function getOrder(context: RequestContext, id: string): Promise<Ord
   };
 }
 
-export type EditableDraft = Pick<OrderDetail, "id" | "number" | "version" | "discountBps" | "notes"> & {
+export type EditableDraft = Pick<OrderDetail, "id" | "number" | "version" | "notes"> & {
+  discountBps: number;
   customer: { id: string; name: string; code: string };
   warehouseId: string;
   items: { productId: string; sku: string; name: string; unitPricePaise: number; taxRateBps: number; quantity: number }[];
