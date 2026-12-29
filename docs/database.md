@@ -33,7 +33,8 @@ erDiagram
     int newQuantity
     string reason
     ObjectId userId
-    ObjectId orderId "planned, order movements only"
+    int reservedChange
+    ObjectId orderId "order movements only"
     date createdAt
   }
   ORDER {
@@ -64,7 +65,7 @@ Rows marked *(planned)* belong to collections or features that do not exist yet.
 | stockmovements | `companyId, createdAt, _id` | History |
 | stockmovements | `companyId, productId, createdAt, _id` | Product history |
 | stockmovements | `companyId, warehouseId, createdAt, _id` | Warehouse history |
-| stockmovements | `companyId, orderId, type, productId, warehouseId` unique, partial | Blocks duplicate order movements *(planned)* |
+| stockmovements | `companyId, orderId, type, productId, warehouseId` unique, partial | Blocks duplicate order movements; finds an order's reservation |
 | customers | `companyId, code` unique | Lookup |
 | customers | `companyId, status, name, _id` | Default list |
 | customers | `companyId, searchKeys` | Prefix search on name, code, city, email, phone |
@@ -102,15 +103,16 @@ Some indexes cannot start with `companyId`:
   no stock. The first delivery creates it.
 - `available` is free to sell. `reserved` is promised to approved orders. The total is
   their sum and is not stored, so it can never disagree.
-- An adjustment changes `available` only.
+- An adjustment changes `available` only. Orders change both, see below.
 
 **Adjusting.** One transaction claims the idempotency key, checks that the product and the
 warehouse belong to the company and are in use, changes the stock, and inserts the
 movement. Removing stock puts the condition in the update itself,
 `{ available: { $gte: quantity } }`, so two people cannot both take the last units.
 
-**History.** Each movement stores the quantity before, the change and the quantity after,
-and is refused if they do not add up. The `appendOnly` plugin refuses every update and
+**History.** Each movement stores the quantity before, the change and the quantity after, for
+available and for reserved units, and is refused if they do not add up. Entries from before
+reservations have no reserved numbers; they count as 0, which is what they were. The `appendOnly` plugin refuses every update and
 delete on the model, and the API has no route for either.
 
 **Searching products.** `searchKeys` holds the lowercase words of the name and SKU. Each
@@ -153,42 +155,48 @@ simultaneous changes only one succeeds. It adds an entry to `timeline` in the sa
 action, previous status, new status, user, time and reason.
 
 **What the model refuses.** Whatever code runs the update, it can only add to `timeline`,
-can only change agreed contents when it matches on `status: "DRAFT"`, and can never replace
+can only change agreed contents when it matches on `status: "DRAFT"`, can only set reported
+units, packed units and the shipment in the status where they belong, and can never replace
 or delete an order. As with stock history, direct database access is not covered.
 
 **Older products.** Products from before GST rates existed have none. `npm run db:seed` sets
 18% on those and leaves every other rate alone. Run it once when updating.
 
-**Stock.** Approval reads the stock and refuses when there is too little, but writes nothing.
-Two approvals for the same last units can therefore both succeed. The next section replaces
-this check with a reservation.
+## Stock rules for orders
 
-## Stock rules for orders *(planned)*
+Physical stock = available + reserved. Only these actions change stock:
 
-| Action | Order status | Available | Reserved |
-|---|---|---|---|
-| Approve | submitted to approved | - qty | + qty |
-| Reject | submitted to rejected | | |
-| Pack | approved to packed | | |
-| Dispatch | packed to dispatched | | - qty |
-| Cancel | approved or packed to cancelled | + qty | - qty |
+| Action | Order status | Available | Reserved | Physical | History entry |
+|---|---|---|---|---|---|
+| Approve | submitted to approved | - qty | + qty | | `RESERVE` |
+| Dispatch | packed to dispatched | | - qty | - qty | `DISPATCH` |
+| Cancel | approved or packed to cancelled | + good units | - qty | - lost units | `RELEASE`, `WRITE_OFF` |
 
-Each action is one transaction:
+Available stock goes down once, at approval. Physical stock goes down once, at dispatch. The
+code is in `src/server/modules/orders/stock.ts`. Each action is one transaction:
 
 1. Claim the idempotency key.
-2. Change the order, matching on its expected current status.
-3. Update each stock record, in product order, with the condition in the filter:
-   `{ available: { $gte: qty } }` to reserve, `{ reserved: { $gte: qty } }` to
-   dispatch or release. No match means abort.
-4. Insert the stock movements.
-5. Save the response with the idempotency key and commit.
+2. Change the order, matching on its expected status and version.
+3. Read the stock of every item. If any is short, refuse the whole order.
+4. Update all stock records in one bulk write, each with its condition in the filter:
+   `{ available: { $gte: qty } }` to reserve, `{ reserved: { $gte: qty } }` to dispatch or
+   release. If fewer records changed than expected, abort.
+5. Insert the stock movements.
+6. Save the response with the idempotency key and commit.
 
-Orders approved before this exists hold no reservation, so they need one before they can be
-packed. Stock movements today describe `available` only and must also cover `reserved`.
+**What must always be true.** The reserved stock of a product in a warehouse equals the sum
+over the approved and packed orders that hold it. The tests check this after every case.
 
 **Two approvals for the last units.** Both update the same stock record, so MongoDB
-gives one a write conflict. The driver aborts and reruns it with a new snapshot; the
-condition no longer matches, and it fails with `INSUFFICIENT_STOCK`.
+gives one a write conflict. The driver aborts and reruns it with a new snapshot; now the
+stock is short, and it fails with `INSUFFICIENT_STOCK`. Transactions never wait for each
+other's locks, so orders that share products in a different order cannot deadlock.
+
+**Older approved orders.** Orders approved before reservations existed have no `RESERVE`
+movement. That is how they are recognised; nothing assumes they hold stock.
+`npm run db:reconcile` reserves for them with the same function as an approval, one order per
+transaction. It adds a history entry in the name of the person who approved the order, with a
+reason that says what happened, and leaves prices and earlier history alone.
 
 **Retries.** `withTransaction` relies on the driver to retry transient errors and
 unknown commit results. The driver would keep trying for 120 seconds, so the helper
@@ -202,7 +210,7 @@ with `503 SERVICE_UNAVAILABLE` and change nothing. Retrying later is safe.
 **Last line of defence.** A collection validator requires `available` and `reserved`
 to be integers of at least 0, whatever the application does.
 
-## Stock movement uniqueness *(planned)*
+## Stock movement uniqueness
 
 The unique index applies only to movements that have an `orderId`:
 

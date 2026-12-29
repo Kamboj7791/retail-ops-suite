@@ -78,7 +78,7 @@ under the same `requestId`.
 | `POST /api/v1/orders` | Create a draft | Admin, Sales |
 | `GET /api/v1/orders/:id` | One order with history and allowed actions | All; Warehouse from approved onwards |
 | `PATCH /api/v1/orders/:id` | Replace the contents of a draft | Admin, the creator |
-| `POST /api/v1/orders/:id/:action` | `submit`, `withdraw`, `cancel`, `approve`, `reject` | See below |
+| `POST /api/v1/orders/:id/:action` | `submit`, `withdraw`, `approve`, `reject`, `report`, `pack`, `dispatch`, `deliver`, `cancel` | See below |
 | `GET /api/v1/inventory/availability` | Stock of some products in one warehouse | All |
 
 Every `POST` and `PATCH` on orders needs an `Idempotency-Key` header. Every change to an
@@ -98,19 +98,33 @@ stateDiagram-v2
   Submitted --> Rejected: reject, with reason
   Draft --> Cancelled: cancel, with reason
   Submitted --> Cancelled: cancel, with reason
-  Approved --> Packed: pack (planned)
-  Packed --> Dispatched: dispatch (planned)
-  Dispatched --> Delivered: deliver (planned)
-  Approved --> Cancelled: cancel (planned)
-  Packed --> Cancelled: cancel (planned)
+  Approved --> Packed: pack
+  Packed --> Dispatched: dispatch
+  Dispatched --> Delivered: deliver
+  Approved --> Approved: report a problem
+  Approved --> Cancelled: cancel, with reason
+  Packed --> Cancelled: cancel, with reason
 ```
 
-| Action | Who | Also checked |
-|---|---|---|
-| Submit | Creator or admin | Customer active, warehouse active, prices and GST rates unchanged |
-| Withdraw, cancel | Creator or admin | |
-| Approve | Admin | Warehouse active, enough stock right now |
-| Reject | Admin | |
+| Action | Who | Also needed | Stock |
+|---|---|---|---|
+| Submit | Creator, admin | Customer and warehouse active, prices and GST rates unchanged | |
+| Withdraw | Creator, admin | | |
+| Approve | Admin | Warehouse active, enough stock for every product | Reserved |
+| Reject | Admin | A reason | |
+| Report a problem | Admin, warehouse | A reason, and the damaged or missing units | |
+| Pack | Admin, warehouse | An exact count of every product | |
+| Dispatch | Admin, warehouse | A carrier; a tracking reference is optional | Leaves the building |
+| Deliver | Admin, warehouse | | |
+| Cancel a draft or submitted order | Creator, admin | A reason | |
+| Cancel an approved or packed order | Admin | A reason; damaged units, if any were reported | Released |
+
+**Damaged or missing units.** If the warehouse has spare units, staff record the damage as a
+normal adjustment, which lowers available stock, and pack the order with good units. If not,
+they report the problem. The units stay reserved, so no other order can get them. The admin
+then cancels and confirms how many units are lost: those leave stock, the rest become
+available, in one transaction. The server refuses to cancel a reported order without that
+number. Units damaged in a packed order can be entered the same way.
 
 The table in `src/server/modules/orders/rules.ts` is the whole workflow: a change that is
 not in it cannot happen. The server also uses it to tell the page which buttons to show.
@@ -162,14 +176,13 @@ Only hashes of emails and addresses are stored.
 | Manage products and warehouses | ✓ | | |
 | Adjust stock | ✓ | | ✓ |
 | Manage customers | ✓ | ✓ | |
-| View orders | all | all | approved onwards |
+| View orders | all | all | approved onwards, also if cancelled later |
 | Create, edit and submit orders | any | own | |
 | Approve, reject, cancel after approval | ✓ | | |
 | Pack, dispatch, mark delivered | ✓ | | ✓ |
 | View revenue | ✓ | ✓ | |
 
-Packing, dispatch, cancelling after approval and revenue are defined, and take effect when
-those features are built.
+Viewing revenue is defined, and takes effect when the dashboard is built.
 
 Admins cannot change their own role or access, and two admins cannot remove each other at
 the same moment, so a company always keeps an admin.

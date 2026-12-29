@@ -215,7 +215,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                   <span className={table.narrow}>{event.user}</span>
                 </td>
                 <td className={`${table.wide} ${table.quiet}`}>
-                  {event.from ? `${STATUS_LABELS[event.from]} → ` : ""}
+                  {event.from && event.from !== event.to ? `${STATUS_LABELS[event.from]} → ` : ""}
                   {STATUS_LABELS[event.to]}
                 </td>
                 <td className={table.wide}>{event.user}</td>
