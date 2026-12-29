@@ -109,7 +109,7 @@ export function buildInventory(
       );
       const events = runningLow ? random.integer(0, 2) : random.integer(1, 5);
       for (let left = events; left > 0; left -= 1) {
-        // Spread over the time that is left, so the history reaches up to today.
+        // Spread over the time that is left, so the history reaches up to its end.
         time += random.integer(1, Math.floor((now.getTime() - time) / left));
         const type = runningLow
           ? random.pick<AdjustmentType>(["DAMAGE", "COUNT_SHORTAGE"])
