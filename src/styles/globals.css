@@ -33,6 +33,10 @@
   --critical: var(--destructive);
   --info: oklch(0.48 0.1 245);
 
+  /* Charts. Checked for colour-blind separation and contrast on --card. */
+  --chart-available: #17805f;
+  --chart-reserved: #c97f10;
+
   --radius: 0.5rem;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --duration-fast: 140ms;
@@ -77,6 +81,9 @@
     background: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
+  }
+  html:has(dialog[open]) {
+    overflow: hidden;
   }
 }
 

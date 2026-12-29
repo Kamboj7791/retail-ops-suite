@@ -1,0 +1,89 @@
+@use "../../styles/mixins" as *;
+
+.form {
+  display: grid;
+  gap: 1.125rem;
+
+  // An empty message must not take up a gap.
+  > [role="alert"]:empty {
+    position: absolute;
+  }
+}
+
+.pair {
+  display: grid;
+  gap: 1.125rem;
+
+  @include from("sm") {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.field {
+  display: grid;
+  gap: 0.375rem;
+  align-content: start;
+
+  label {
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  select,
+  textarea {
+    width: 100%;
+    border: 1px solid var(--input);
+    border-radius: calc(var(--radius) - 2px);
+    background: var(--card);
+    font-size: 1rem;
+
+    &:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 1px;
+    }
+
+    &[aria-invalid] {
+      border-color: var(--destructive);
+    }
+
+    @include from("md") {
+      font-size: 0.875rem;
+    }
+  }
+
+  select {
+    height: 2.5rem;
+    padding: 0 0.625rem;
+  }
+
+  textarea {
+    min-height: 6rem;
+    padding: 0.5rem 0.75rem;
+    line-height: 1.5;
+    resize: vertical;
+  }
+}
+
+.hint {
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+
+.error {
+  font-size: 0.8125rem;
+  color: var(--destructive);
+}
+
+.message {
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--destructive);
+  border-radius: calc(var(--radius) - 2px);
+  font-size: 0.875rem;
+  color: var(--destructive);
+}
+
+.actions {
+  display: flex;
+  gap: 0.625rem;
+  justify-content: flex-end;
+}

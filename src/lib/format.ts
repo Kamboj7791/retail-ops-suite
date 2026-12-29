@@ -20,3 +20,9 @@ export function parseRupees(text: string): number | null {
 }
 
 export const paiseToInput = (paise: number) => (paise / 100).toFixed(2);
+
+/** Reads "1,200" as 1200. Null when it is not a whole number, which the server then refuses. */
+export function readWholeNumber(text: string): number | null {
+  const digits = text.replace(/[,\s]/g, "");
+  return /^\d{1,12}$/.test(digits) ? Number(digits) : null;
+}

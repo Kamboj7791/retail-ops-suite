@@ -1,0 +1,33 @@
+.badge {
+  display: inline-flex;
+  gap: 0.4375rem;
+  align-items: center;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--tone);
+  white-space: nowrap;
+
+  &::before {
+    width: 0.4375rem;
+    height: 0.4375rem;
+    border-radius: 50%;
+    background: currentcolor;
+    content: "";
+  }
+
+  &[data-tone="positive"] {
+    --tone: var(--positive);
+  }
+
+  &[data-tone="warning"] {
+    --tone: var(--warning);
+  }
+
+  &[data-tone="critical"] {
+    --tone: var(--critical);
+  }
+
+  &[data-tone="neutral"] {
+    --tone: var(--muted-foreground);
+  }
+}

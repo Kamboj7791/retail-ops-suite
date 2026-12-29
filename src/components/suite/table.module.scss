@@ -1,0 +1,163 @@
+@use "../../styles/mixins" as *;
+
+.table {
+  width: 100%;
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: 0.5625rem 0;
+    text-align: left;
+    vertical-align: middle;
+
+    // Between cells only, so the outer columns line up with the heading above.
+    &:not(:first-child) {
+      padding-left: 1rem;
+
+      @include from("md") {
+        padding-left: 1.5rem;
+      }
+    }
+  }
+
+  th {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+  }
+
+  td {
+    border-top: 1px solid var(--border);
+  }
+
+  tbody tr {
+    transition: background-color var(--duration-fast) var(--ease-out);
+
+    &:hover {
+      background: var(--muted);
+    }
+  }
+
+  .number {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+}
+
+.main {
+  display: block;
+  font-weight: 500;
+
+  &:is(a):hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+.sub {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+
+.code {
+  font-family: var(--font-suite-mono), monospace;
+  font-size: 0.75rem;
+}
+
+.quiet {
+  color: var(--muted-foreground);
+}
+
+// Details that a phone has no room for. They are all on the page a row links to, or in
+// a `.narrow` line that takes their place.
+.table .wide {
+  display: none;
+
+  @include from("md") {
+    display: table-cell;
+  }
+}
+
+.narrow {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+
+  @include from("md") {
+    display: none;
+  }
+}
+
+.sort {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+
+  // The arrow goes on the inside, so that the heading stays above its numbers.
+  .number > & {
+    flex-direction: row-reverse;
+  }
+
+  &:hover {
+    color: var(--foreground);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  svg {
+    opacity: 0;
+  }
+
+  &:hover svg {
+    opacity: 0.5;
+  }
+
+  [aria-sort] > & {
+    color: var(--foreground);
+
+    svg {
+      opacity: 1;
+    }
+  }
+}
+
+.empty {
+  margin-top: 0.75rem;
+  padding: 2.5rem 1rem;
+  border-block: 1px solid var(--border);
+  font-size: 0.9375rem;
+  color: var(--muted-foreground);
+  text-align: center;
+
+  strong {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+}
+
+.pages {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 1rem;
+  font-size: 0.875rem;
+
+  p {
+    margin-right: auto;
+    color: var(--muted-foreground);
+  }
+}

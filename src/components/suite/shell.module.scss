@@ -77,7 +77,47 @@
   }
 }
 
+.group {
+  display: contents;
+
+  p {
+    display: none;
+  }
+
+  @include from("lg") {
+    display: grid;
+    gap: 0.25rem;
+    margin-block: 0.75rem;
+
+    p {
+      display: block;
+      padding: 0 0.625rem;
+      font-size: 0.8125rem;
+      color: var(--muted-foreground);
+    }
+  }
+}
+
+.loading {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 50%;
+  background: currentcolor;
+  opacity: 0;
+
+  // Quick pages should not flicker.
+  &[data-pending="true"] {
+    opacity: 1;
+    transition: opacity 120ms 150ms;
+  }
+}
+
 .navLink {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  white-space: nowrap;
   padding: 0.5rem 0.625rem;
   border-radius: calc(var(--radius) - 2px);
   font-size: 0.875rem;

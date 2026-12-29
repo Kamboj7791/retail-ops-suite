@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatChange, formatDateTime, formatNumber, formatPaise, paiseToInput, parseRupees } from "@/lib/format";
+import { formatChange, formatDateTime, formatNumber, formatPaise, paiseToInput, parseRupees, readWholeNumber } from "@/lib/format";
 
 describe("money", () => {
   it("reads rupees as exact paise", () => {
@@ -20,4 +20,9 @@ it("formats the Indian way, in Indian time", () => {
   expect(formatNumber(1_234_567)).toBe("12,34,567");
   expect([formatChange(12), formatChange(-1200)]).toEqual(["+12", "−1,200"]);
   expect(formatDateTime("2026-01-01T20:00:00Z")).toContain("2 Jan 2026");
+});
+
+it("reads whole numbers and nothing else", () => {
+  expect(["1,200", " 7 ", "0"].map(readWholeNumber)).toEqual([1200, 7, 0]);
+  expect(["", "1.5", "-3", "1e3", "x"].map(readWholeNumber)).toEqual(Array(5).fill(null));
 });
