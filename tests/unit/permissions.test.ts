@@ -12,8 +12,9 @@ const ALLOWED: Record<Role, Permission[]> = {
     "orders:read-approved",
     "orders:write-own",
     "metrics:revenue",
+    "assistant:use",
   ],
-  WAREHOUSE: ["products:read", "stock:read", "stock:adjust", "orders:read-approved", "orders:fulfil"],
+  WAREHOUSE: ["products:read", "stock:read", "stock:adjust", "orders:read-approved", "orders:fulfil", "assistant:use"],
 };
 
 describe("permissions", () => {

@@ -82,11 +82,17 @@ export const ACTION_SCHEMAS: Record<OrderAction, z.ZodType<ActionInput>> = {
 
 export const ORDER_SORTS = ["date", "total"] as const;
 
+/** Whole rupees, as people type them. */
+const rupees = z.coerce.number().int("Enter whole rupees.").min(0, "This cannot be negative.").max(1_000_000_000).optional();
+
 export const listOrdersSchema = z.strictObject({
   q: searchSchema,
   status: z.enum(ORDER_STATUSES).optional(),
   customer: idSchema.optional(),
   warehouse: idSchema.optional(),
+  /** Smallest and largest order total to show, both included. */
+  min: rupees,
+  max: rupees,
   sort: z.enum(ORDER_SORTS).default("date"),
   dir: z.enum(["asc", "desc"]).default("desc"),
   page: pageSchema,

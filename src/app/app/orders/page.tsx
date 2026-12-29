@@ -21,7 +21,9 @@ export const metadata: Metadata = { title: "Orders" };
 
 export default async function OrdersPage({ searchParams }: { searchParams: SearchParams }) {
   const context = await requirePageContext();
-  const query = await readPageQuery(searchParams, listOrdersSchema);
+  const seesMoney = can(context.role, "metrics:revenue");
+  const asked = await readPageQuery(searchParams, listOrdersSchema);
+  const query: ListOrdersQuery = seesMoney ? asked : { ...asked, min: undefined, max: undefined, sort: "date" };
   const [{ orders, total, page, pageCount }, warehouses] = await Promise.all([
     listOrders(context, query),
     listWarehouses(context),
@@ -30,7 +32,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
 
   const statuses = can(context.role, "orders:read-all") ? ORDER_STATUSES : [...FULFILMENT, "CANCELLED" as const];
   const mayCreate = can(context.role, "orders:write-own");
-  const filtered = Boolean(query.q || query.status || query.warehouse);
+  const filtered = Boolean(query.q || query.status || query.warehouse || query.min !== undefined || query.max !== undefined);
 
   return (
     <>
@@ -65,6 +67,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
           value={query.warehouse}
           options={warehouses.map(({ id, name }) => [id, name])}
         />
+        {seesMoney ? (
+          <>
+            <Input {...VALUE_INPUT} name="min" aria-label="Lowest total in rupees" placeholder="From ₹" defaultValue={query.min} />
+            <Input {...VALUE_INPUT} name="max" aria-label="Highest total in rupees" placeholder="To ₹" defaultValue={query.max} />
+          </>
+        ) : null}
         {query.customer ? <input type="hidden" name="customer" value={query.customer} /> : null}
         <input type="hidden" name="sort" value={query.sort} />
         <input type="hidden" name="dir" value={query.dir} />
@@ -87,7 +95,11 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
       ) : (
         <OrdersTable
           orders={orders}
-          sorting={{ sort: query.sort, dir: query.dir, href: (sort, dir) => href(query, { sort, dir, page: 1 }) }}
+          sorting={
+            seesMoney
+              ? { sort: query.sort, dir: query.dir, href: (sort, dir) => href(query, { sort, dir, page: 1 }) }
+              : undefined
+          }
         />
       )}
       <PageLinks
@@ -100,6 +112,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
     </>
   );
 }
+
+const VALUE_INPUT = { type: "number", min: 0, max: 1_000_000_000, step: 1 } as const;
 
 const href = (query: ListOrdersQuery, changes: Partial<ListOrdersQuery>) =>
   listHref("/app/orders", { ...query, ...changes });

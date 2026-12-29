@@ -48,7 +48,7 @@ export function FilterForm({ label, active, children }: { label: string; active:
       }}
       onChange={(event) => {
         clearTimeout(timer.current);
-        const typing = (event.target as HTMLElement).matches("input[type=search]");
+        const typing = (event.target as HTMLElement).matches("input");
         if (typing) timer.current = setTimeout(apply, TYPING_PAUSE_MS);
         else apply();
       }}
@@ -73,5 +73,5 @@ export function FilterForm({ label, active, children }: { label: string; active:
 }
 
 const visibleInputs = (form: HTMLFormElement | null) => [
-  ...(form?.querySelectorAll<HTMLInputElement | HTMLSelectElement>("select, input[type=search]") ?? []),
+  ...(form?.querySelectorAll<HTMLInputElement | HTMLSelectElement>("select, input:not([type=hidden])") ?? []),
 ];

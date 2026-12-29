@@ -100,9 +100,11 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             <thead>
               <tr>
                 <th scope="col">Product</th>
-                <th scope="col" className={`${table.wide} ${table.number}`}>
-                  Price
-                </th>
+                {order.amounts ? (
+                  <th scope="col" className={`${table.wide} ${table.number}`}>
+                    Price
+                  </th>
+                ) : null}
                 <th scope="col" className={table.number}>
                   Quantity
                 </th>
@@ -111,9 +113,11 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                     In stock
                   </th>
                 ) : null}
-                <th scope="col" className={table.number}>
-                  With GST
-                </th>
+                {order.amounts ? (
+                  <th scope="col" className={table.number}>
+                    With GST
+                  </th>
+                ) : null}
               </tr>
             </thead>
             <tbody>
@@ -132,20 +136,24 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                         <span className={`${table.narrow} ${tone}`}>{formatNumber(item.available)} in stock</span>
                       ) : null}
                     </td>
-                    <td className={`${table.wide} ${table.number}`}>{formatPaise(item.unitPricePaise)}</td>
+                    {item.price ? (
+                      <td className={`${table.wide} ${table.number}`}>{formatPaise(item.price.unitPricePaise)}</td>
+                    ) : null}
                     <td className={table.number}>{formatNumber(item.quantity)}</td>
                     {undecided ? (
                       <td className={`${table.wide} ${table.number} ${tone}`}>{formatNumber(item.available)}</td>
                     ) : null}
-                    <td className={table.number}>{formatPaise(item.totalPaise)}</td>
+                    {item.price ? <td className={table.number}>{formatPaise(item.price.totalPaise)}</td> : null}
                   </tr>
                 );
               })}
             </tbody>
           </table>
-          <div className={layout.totals}>
-            <OrderTotals {...order} />
-          </div>
+          {order.amounts ? (
+            <div className={layout.totals}>
+              <OrderTotals {...order.amounts} />
+            </div>
+          ) : null}
         </section>
 
         <aside className={layout.aside}>

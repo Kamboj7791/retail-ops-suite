@@ -31,7 +31,12 @@ const PERMISSIONS = {
   /** Pack, dispatch and mark delivered. */
   "orders:fulfil": ["ADMIN", "WAREHOUSE"],
 
+  /** What orders are worth: order totals, prices on orders and every sales figure. */
   "metrics:revenue": ["ADMIN", "SALES"],
+
+  "assistant:use": ["ADMIN", "SALES", "WAREHOUSE"],
+  /** How many questions the company asked, and what they cost in tokens. */
+  "assistant:usage": ["ADMIN"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;
