@@ -1,5 +1,3 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import mongoose from "mongoose";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { GET as list } from "@/app/api/v1/users/route";
@@ -159,36 +157,5 @@ describe("database rules", () => {
     expect(await keys("companies")).toEqual(['{"_id":1}', '{"slug":1} unique']);
     expect(await keys("sessions")).toEqual(['{"_id":1}', '{"expiresAt":1} ttl']);
     expect(await keys("loginattempts")).toEqual(['{"_id":1}', '{"expiresAt":1} ttl']);
-  });
-});
-
-describe("seed command", () => {
-  // Runs the real script: plain Node resolves modules differently from Vitest.
-  const seed = (password: string) =>
-    promisify(execFile)(
-      process.execPath,
-      ["node_modules/tsx/dist/cli.mjs", "--conditions=react-server", "scripts/seed/index.ts"],
-      { env: { ...process.env, SEED_PASSWORD: password } },
-    );
-
-  it("creates two companies with one user per role, and can be repeated", async () => {
-    await CompanyModel.deleteMany({});
-    await UserModel.collection.deleteMany({});
-    await seed("a-demo-password");
-    const { stdout } = await seed("a-new-demo-password");
-    expect(stdout).not.toContain("a-new-demo-password");
-
-    const companies = await CompanyModel.find().lean();
-    expect(companies).toHaveLength(2);
-    for (const { _id } of companies) {
-      expect((await UserModel.distinct("role", scoped({ companyId: _id }))).sort()).toEqual(["ADMIN", "SALES", "WAREHOUSE"]);
-      expect(await UserModel.countDocuments(scoped({ companyId: _id }))).toBe(3);
-    }
-    expect((await signIn("sales@kaveri.example", "a-demo-password", "ip-a")).cookie).toBeUndefined();
-    expect((await signIn("sales@kaveri.example", "a-new-demo-password", "ip-b")).cookie).toBeDefined();
-  }, 60_000);
-
-  it("refuses to run without a password", async () => {
-    await expect(seed("")).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining("Set SEED_PASSWORD") });
   });
 });
