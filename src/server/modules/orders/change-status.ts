@@ -41,7 +41,7 @@ export async function changeStatus(
       const needed = rule.from.map((status) => STATUS_LABELS[status].toLowerCase()).join(" or ");
       throw new AppError(
         "CONFLICT",
-        `This order is ${STATUS_LABELS[order.status].toLowerCase()}. This is only possible while it is ${needed}.`,
+        `This order is ${STATUS_LABELS[order.status].toLowerCase()}. Only a ${needed} order can be ${rule.done}.`,
       );
     }
     if (order.version !== version) throw staleVersion();

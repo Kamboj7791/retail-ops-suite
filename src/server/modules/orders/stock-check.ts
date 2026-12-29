@@ -1,5 +1,6 @@
 import "server-only";
 import type { ClientSession, Types } from "mongoose";
+import { formatNumber } from "@/lib/format";
 import { InventoryModel } from "@/server/db/models/inventory";
 import type { OrderItem } from "@/server/db/models/order";
 import { scoped, type TenantContext } from "@/server/db/tenant-scope";
@@ -44,7 +45,7 @@ export async function requireStock(
     .filter(({ quantity, available }) => available < quantity);
   if (short.length === 0) return;
 
-  const named = short.slice(0, 3).map(({ name, quantity, available }) => `${name} (needs ${quantity}, has ${available})`);
+  const named = short.slice(0, 3).map(({ name, quantity, available }) => `${name} (needs ${formatNumber(quantity)}, has ${formatNumber(available)})`);
   const more = short.length > 3 ? ` and ${short.length - 3} more` : "";
   throw new AppError("INSUFFICIENT_STOCK", `Not enough stock in this warehouse: ${named.join(", ")}${more}.`, {
     items: short,

@@ -4,15 +4,15 @@ import { ORDER_ACTIONS, type OrderAction, type OrderStatus } from "@/lib/orders"
 import type { RequestContext } from "@/server/auth/context";
 import { can, type Permission } from "@/server/auth/permissions";
 
-type Rule = { from: readonly OrderStatus[]; to: OrderStatus; permission: Permission; needsReason?: true };
+type Rule = { from: readonly OrderStatus[]; to: OrderStatus; done: string; permission: Permission; needsReason?: true };
 
 /** The whole workflow. A change that is not listed here cannot happen. */
 export const RULES: Record<OrderAction, Rule> = {
-  SUBMIT: { from: ["DRAFT"], to: "SUBMITTED", permission: "orders:write-own" },
-  WITHDRAW: { from: ["SUBMITTED"], to: "DRAFT", permission: "orders:write-own" },
-  CANCEL: { from: ["DRAFT", "SUBMITTED"], to: "CANCELLED", permission: "orders:write-own", needsReason: true },
-  APPROVE: { from: ["SUBMITTED"], to: "APPROVED", permission: "orders:approve" },
-  REJECT: { from: ["SUBMITTED"], to: "REJECTED", permission: "orders:approve", needsReason: true },
+  SUBMIT: { from: ["DRAFT"], to: "SUBMITTED", done: "submitted", permission: "orders:write-own" },
+  WITHDRAW: { from: ["SUBMITTED"], to: "DRAFT", done: "withdrawn", permission: "orders:write-own" },
+  CANCEL: { from: ["DRAFT", "SUBMITTED"], to: "CANCELLED", done: "cancelled", permission: "orders:write-own", needsReason: true },
+  APPROVE: { from: ["SUBMITTED"], to: "APPROVED", done: "approved", permission: "orders:approve" },
+  REJECT: { from: ["SUBMITTED"], to: "REJECTED", done: "rejected", permission: "orders:approve", needsReason: true },
 };
 
 type Subject = { status: OrderStatus; createdBy: Types.ObjectId };
