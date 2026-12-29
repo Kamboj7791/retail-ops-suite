@@ -1,3 +1,4 @@
+import { DEFAULT_TAX_BPS } from "@/lib/pricing";
 import { CompanyModel } from "@/server/db/models/company";
 import { InventoryModel } from "@/server/db/models/inventory";
 import { ProductModel } from "@/server/db/models/product";
@@ -20,6 +21,11 @@ export async function seedInventory(now = new Date()): Promise<string[]> {
     const company = await CompanyModel.findOne({ slug }, "name").lean();
     if (!company) throw new Error(`Company ${slug} is missing. Seed the companies first.`);
     const context = { companyId: company._id };
+
+    // Products saved before tax rates existed. Any rate already set is kept.
+    await ProductModel.updateMany(scoped(context, { taxRateBps: { $exists: false } }), {
+      $set: { taxRateBps: DEFAULT_TAX_BPS },
+    });
 
     const staff = await UserModel.find(scoped(context, { role: { $in: ["ADMIN" as const, "WAREHOUSE" as const] } }), "_id")
       .sort({ email: 1 })

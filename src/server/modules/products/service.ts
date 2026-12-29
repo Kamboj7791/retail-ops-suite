@@ -11,7 +11,7 @@ import { notFound, parseId } from "@/server/db/object-id";
 import { scoped, type TenantContext } from "@/server/db/tenant-scope";
 import { withTransaction } from "@/server/db/transaction";
 import type { CreateProductInput, ListProductsQuery, UpdateProductInput } from "./schema";
-import { buildSearchKeys, searchFilter } from "./search";
+import { buildSearchKeys, searchFilter } from "../search";
 
 export type ProductSummary = {
   id: string;
@@ -19,6 +19,7 @@ export type ProductSummary = {
   name: string;
   category: string;
   pricePaise: number;
+  taxRateBps: number;
   reorderLevel: number;
   status: ProductStatus;
   /** In the warehouse filtered by, or in all warehouses. */
@@ -219,6 +220,7 @@ function toSummary(row: ProductRow): ProductSummary {
     name: row.name,
     category: row.category,
     pricePaise: row.pricePaise,
+    taxRateBps: row.taxRateBps,
     reorderLevel: row.reorderLevel,
     status: row.status,
     available: row.available,

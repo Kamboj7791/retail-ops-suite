@@ -6,7 +6,7 @@ import { StockMovementModel } from "@/server/db/models/stock-movement";
 import { scoped } from "@/server/db/tenant-scope";
 import { getInventoryOverview } from "@/server/modules/inventory/overview";
 import { listProductsSchema } from "@/server/modules/products/schema";
-import { buildSearchKeys, searchFilter } from "@/server/modules/products/search";
+import { buildSearchKeys, searchFilter } from "@/server/modules/search";
 import { findLowStock, getProduct, listCategories, listProducts, updateProduct } from "@/server/modules/products/service";
 import { listWarehouses, updateWarehouse } from "@/server/modules/warehouses/service";
 import { createCompany } from "../support/companies";

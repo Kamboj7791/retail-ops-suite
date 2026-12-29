@@ -1,10 +1,11 @@
 import { Types } from "mongoose";
 import { ADJUSTMENTS, type AdjustmentType } from "@/lib/inventory";
+import { DEFAULT_TAX_BPS } from "@/lib/pricing";
 import type { Inventory } from "@/server/db/models/inventory";
 import type { Product } from "@/server/db/models/product";
 import type { StockMovement } from "@/server/db/models/stock-movement";
 import type { Warehouse } from "@/server/db/models/warehouse";
-import { buildSearchKeys } from "@/server/modules/products/search";
+import { buildSearchKeys } from "@/server/modules/search";
 import type { SeedInventory } from "./catalogue";
 import { createRandom } from "./random";
 
@@ -57,6 +58,7 @@ export function buildInventory(
           category: category.name,
           // Whole rupees, as on a real price list.
           pricePaise: Math.round(rupees * factor) * 100,
+          taxRateBps: DEFAULT_TAX_BPS,
           reorderLevel: random.pick([20, 30, 40, 60, 80]),
           status: "ACTIVE" as const,
           searchKeys: buildSearchKeys(name, sku),
