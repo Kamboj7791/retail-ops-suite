@@ -15,6 +15,7 @@ const ACCESS: [label: string, permission: Permission][] = [
   ["Manage customers", "customers:manage"],
   ["Create and submit orders", "orders:write-own"],
   ["Approve and reject orders", "orders:approve"],
+  ["Pack and dispatch orders", "orders:fulfil"],
   ["Manage the team", "users:manage"],
 ];
 
@@ -34,8 +35,8 @@ export default async function SuiteHomePage() {
           <Link href="/app/orders">Orders</Link>
           <p>
             {can(role, "customers:manage")
-              ? "Customers, draft orders, and orders waiting for a decision."
-              : "Orders that have been approved. Packing and dispatch are still being built."}
+              ? "Customers and orders, from draft to delivered."
+              : "Approved orders to pack, dispatch and mark delivered."}
           </p>
         </li>
       </ul>

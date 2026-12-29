@@ -208,3 +208,36 @@
     position: absolute;
   }
 }
+
+.tabs {
+  display: flex;
+  gap: 1.5rem;
+  margin-top: 1.25rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9375rem;
+
+  a {
+    margin-bottom: -1px;
+    padding: 0.5rem 0;
+    border-bottom: 2px solid transparent;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+
+    &:hover,
+    &[aria-current] {
+      color: var(--foreground);
+    }
+
+    &[aria-current] {
+      border-color: var(--primary);
+      font-weight: 500;
+    }
+  }
+
+  span {
+    margin-left: 0.25rem;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-foreground);
+  }
+}
