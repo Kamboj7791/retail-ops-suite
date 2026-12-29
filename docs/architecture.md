@@ -5,16 +5,16 @@ Items marked *(planned)* are agreed design, not yet in the code.
 ```mermaid
 flowchart TD
   Browser --> Brand["Brand page, static (planned)"]
-  Browser --> Pages["Suite pages: Server Components (planned)"]
+  Browser --> Pages["Suite pages: Server Components"]
   Browser --> API["/api/v1 route handlers"]
-  Pages --> Ctx["Request context: user, company, role (planned)"]
+  Pages --> Ctx["Request context: user, company, role"]
   API --> Ctx
-  Ctx --> Services["Services: every business rule (planned)"]
+  Ctx --> Services["Services: every business rule"]
   Chat["Assistant tools, read-only (planned)"] --> Services
   API --> Chat
   Chat <--> OpenRouter
   Services --> Tx["withTransaction"]
-  Services --> Models["Company-scoped models (planned)"]
+  Services --> Models["Company-scoped models"]
   Tx --> Mongo[(MongoDB replica set)]
   Models --> Mongo
 ```
@@ -24,10 +24,11 @@ flowchart TD
 | Path | Contents |
 |---|---|
 | `src/app` | Pages and thin route handlers; no business rules |
-| `src/server/db` | Connection and transactions |
+| `src/server/auth` | Sign-in, sessions, request context, permissions |
+| `src/server/db` | Connection, transactions, models, company scoping |
 | `src/server/errors` | `AppError` and the mapping from any thrown value |
 | `src/server/http` | Route wrapper and request body parsing |
-| `src/server/modules` | *(planned)* One folder per domain: service and schemas |
+| `src/server/modules` | One folder per domain: service and schemas |
 | `src/components`, `src/lib` | UI; lint forbids importing `src/server` here |
 | `src/config` | Environment validation |
 | `tests/unit`, `tests/integration` | Without and with a database |
@@ -50,17 +51,58 @@ Services throw `AppError(code, message)`. `apiHandler` turns every failure into:
 Unexpected errors return a generic message. The full error goes to the server log
 under the same `requestId`.
 
-## Authentication and authorisation *(planned)*
+## Authentication
 
-- Auth.js credentials login. Passwords are hashed with scrypt and a random salt per user.
-- Failed logins are counted per account and per IP address in MongoDB, because
-  serverless instances share no memory.
-- The session is a signed, encrypted JWT in an `HttpOnly`, `SameSite=Lax` cookie, and
-  `Secure` in production.
-- The cookie identifies the user; it does not grant permissions. Each request loads
-  the user and rejects the session if they are inactive or `sessionVersion` differs.
-  Deactivating a user or changing their role therefore applies on the next request.
-- State-changing requests must come from the application's own origin.
+- Auth.js credentials sign-in. Passwords are hashed with scrypt (32 MB, random salt).
+  The cost is stored with each hash, so it can be raised later.
+- An unknown email, a wrong password and a deactivated account get the same answer after
+  the same amount of work.
+- The session is an encrypted JWT in an `HttpOnly`, `SameSite=Lax` cookie, and `Secure`
+  on HTTPS. It ends 12 hours after sign-in.
+- The cookie says who signed in, not what they may do. `getContext` loads the user on
+  every request and refuses the session if they are inactive or `sessionVersion` differs.
+  Role changes apply on the next request. Deactivation raises `sessionVersion`, so
+  reactivating someone does not revive their old sessions.
+- Changes sent from another website are refused by comparing `Origin` with `Host`.
+
+### Login limits
+
+Attempts are counted in MongoDB, because serverless instances share no memory. Each
+window lasts 15 minutes.
+
+| Counter | Limit | Stops |
+|---|---|---|
+| One address, one account | 5 | Guessing a password |
+| One address | 30 | Trying many accounts |
+| One account | 50 | Guessing from many addresses |
+
+Attempts are counted before the password is checked, so parallel guesses gain nothing.
+A blocked address stops adding to the account counter, so it cannot lock out the owner.
+Only hashes of emails and addresses are stored.
+
+## Authorisation
+
+`src/server/auth/permissions.ts` is the only list of who may do what. Services call
+`authorize(context, permission)`; pages use `can` only to decide what to show.
+
+| Permission | Admin | Sales | Warehouse |
+|---|:-:|:-:|:-:|
+| Manage the team | ✓ | | |
+| View products and stock | ✓ | ✓ | ✓ |
+| Manage products and warehouses | ✓ | | |
+| Adjust stock | ✓ | | ✓ |
+| Manage customers | ✓ | ✓ | |
+| View orders | all | all | approved onwards |
+| Create, edit and submit orders | any | own | |
+| Approve, reject, cancel after approval | ✓ | | |
+| Pack, dispatch, mark delivered | ✓ | | ✓ |
+| View revenue | ✓ | ✓ | |
+
+Permissions for products, stock, customers and orders are defined and tested, and take
+effect when those modules are built.
+
+Admins cannot change their own role or access, and two admins cannot remove each other at
+the same moment, so a company always keeps an admin.
 
 ## Assistant *(planned)*
 

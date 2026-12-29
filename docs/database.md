@@ -1,7 +1,7 @@
 # Database
 
 This is the agreed design. Collections are added in the pull request that first uses
-them; none exist yet.
+them. `companies`, `users` and `loginattempts` exist today.
 
 ```mermaid
 erDiagram
@@ -49,6 +49,8 @@ erDiagram
 
 | Collection | Index | Serves |
 |---|---|---|
+| companies | `slug` unique | Seed script |
+| users | `companyId, name` | Team list |
 | warehouses | `companyId, code` unique | Lookup |
 | products | `companyId, sku` unique | Lookup, SKU sort |
 | products | `companyId, searchKeys` | Prefix search on name words and SKU |
@@ -66,7 +68,7 @@ erDiagram
 | aiUsageLogs | `companyId, userId, createdAt` | Usage, rate limit |
 | idempotencyKeys | `companyId, userId, key` unique | Replay |
 
-Three indexes cannot start with `companyId`:
+Some indexes cannot start with `companyId`:
 
 - `users.email` is unique across companies, because login happens before the company
   is known.
@@ -76,8 +78,10 @@ Three indexes cannot start with `companyId`:
 ## Company separation
 
 1. `companyId` comes from the signed-in user.
-2. Services pass the request context to every query.
-3. A model-level guard throws when a query or aggregation has no `companyId`.
+2. Services wrap every filter in `scoped(context, filter)`, which sets `companyId` last,
+   so it cannot be overridden.
+3. The `tenantScope` plugin refuses any query, aggregation, join or bulk write that is
+   not limited to one company, before it reaches the database.
 4. Records named in a request (customer, product, warehouse) are loaded within the
    company first. Another company's id gives 404, the same as an id that does not exist.
 
