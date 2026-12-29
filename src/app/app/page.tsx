@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import styles from "@/components/suite/page.module.scss";
 import { ROLE_LABELS } from "@/lib/roles";
 import { requirePageContext } from "@/server/auth/context";
@@ -6,6 +7,7 @@ import { can, type Permission } from "@/server/auth/permissions";
 
 export const metadata: Metadata = { title: "Home" };
 
+/** Only what the suite can already do. */
 const ACCESS: [label: string, permission: Permission][] = [
   ["View products and stock", "stock:read"],
   ["Adjust stock", "stock:adjust"],
@@ -13,8 +15,6 @@ const ACCESS: [label: string, permission: Permission][] = [
   ["Manage customers", "customers:manage"],
   ["Create and submit orders", "orders:write-own"],
   ["Approve and reject orders", "orders:approve"],
-  ["Pack and dispatch orders", "orders:fulfil"],
-  ["View revenue", "metrics:revenue"],
   ["Manage the team", "users:manage"],
 ];
 
@@ -24,7 +24,21 @@ export default async function SuiteHomePage() {
   return (
     <>
       <h1 className={styles.title}>Welcome, {name}</h1>
-      <p className={styles.lede}>Inventory is ready to use. Orders are still being built and will appear here when they are ready.</p>
+      <p className={styles.lede}>Choose an app to start.</p>
+      <ul className={styles.apps}>
+        <li>
+          <Link href="/app/inventory">Inventory</Link>
+          <p>Products, warehouses, stock levels and stock history.</p>
+        </li>
+        <li>
+          <Link href="/app/orders">Orders</Link>
+          <p>
+            {can(role, "customers:manage")
+              ? "Customers, draft orders, and orders waiting for a decision."
+              : "Orders that have been approved. Packing and dispatch are still being built."}
+          </p>
+        </li>
+      </ul>
       <section className={styles.access}>
         <h2>What the {ROLE_LABELS[role]} role can do</h2>
         <ul>

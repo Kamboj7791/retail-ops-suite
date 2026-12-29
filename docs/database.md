@@ -1,8 +1,7 @@
 # Database
 
 This is the agreed design. Collections are added in the pull request that first uses
-them. `companies`, `users`, `sessions`, `loginattempts`, `products`, `warehouses`,
-`inventory`, `stockmovements` and `idempotencykeys` exist today.
+them. All collections below exist today except `aiUsageLogs`.
 
 ```mermaid
 erDiagram
@@ -66,11 +65,15 @@ Rows marked *(planned)* belong to collections or features that do not exist yet.
 | stockmovements | `companyId, productId, createdAt, _id` | Product history |
 | stockmovements | `companyId, warehouseId, createdAt, _id` | Warehouse history |
 | stockmovements | `companyId, orderId, type, productId, warehouseId` unique, partial | Blocks duplicate order movements *(planned)* |
-| customers | `companyId, name` | Search *(planned)* |
-| orders | `companyId, number` unique | Lookup *(planned)* |
-| orders | `companyId, status, createdAt` | Order list, pending orders *(planned)* |
-| orders | `companyId, status, totalPaise` | "Pending above 50,000" *(planned)* |
-| orders | `companyId, customerId, createdAt` | Customer history *(planned)* |
+| customers | `companyId, code` unique | Lookup |
+| customers | `companyId, status, name, _id` | Default list |
+| customers | `companyId, searchKeys` | Prefix search on name, code, city, email, phone |
+| orders | `companyId, number` unique | No repeated order number |
+| orders | `companyId, createdAt, _id` | Order list |
+| orders | `companyId, status, createdAt, _id` | Orders in one status |
+| orders | `companyId, status, totalPaise, _id` | One status by value, such as "pending above 50,000" |
+| orders | `companyId, customerId, createdAt, _id` | Orders of one customer |
+| orders | `companyId, searchKeys` | Prefix search on number and customer |
 | aiUsageLogs | `companyId, userId, createdAt` | Usage, rate limit *(planned)* |
 | idempotencykeys | `companyId, userId, key` unique | Replay |
 | idempotencykeys | `createdAt`, TTL 24 hours | Clean-up |
@@ -122,6 +125,44 @@ Filtering by warehouse or low stock, or sorting by available stock, needs the jo
 every matching product first. That is fine for thousands of products; far beyond that,
 the total should be stored on the product.
 
+## Orders
+
+**Amounts.** All amounts are whole paise and all rates whole basis points (18% is 1800), so
+no fraction is ever stored. For each line, in this order:
+
+1. gross = unit price × quantity
+2. discount = gross × discount rate, rounded to the nearest paisa, half up
+3. GST = (gross − discount) × GST rate, rounded the same way
+4. total = gross − discount + GST
+
+The order totals are the sums of its lines, so the lines always add up to the total.
+`src/lib/pricing.ts` does this for both the form and the server. The form only estimates;
+the server calculates again from database prices and ignores anything else.
+
+**Copies.** An order keeps its own copy of the product name, SKU, price and GST rate, and of
+the customer's details. Submitting refreshes the customer copy and refuses if a product
+changed since the draft was saved. After that, no later change to a product or customer
+reaches the order.
+
+**Numbers.** `companies.lastOrderNumber` goes up in the same transaction that inserts the
+order. Two orders created together both write the company record, so one waits and retries.
+A failed order gives its number back. The unique index would refuse a repeat regardless.
+
+**Status changes.** The update matches on the expected status and version, so of several
+simultaneous changes only one succeeds. It adds an entry to `timeline` in the same write:
+action, previous status, new status, user, time and reason.
+
+**What the model refuses.** Whatever code runs the update, it can only add to `timeline`,
+can only change agreed contents when it matches on `status: "DRAFT"`, and can never replace
+or delete an order. As with stock history, direct database access is not covered.
+
+**Older products.** Products from before GST rates existed have none. `npm run db:seed` sets
+18% on those and leaves every other rate alone. Run it once when updating.
+
+**Stock.** Approval reads the stock and refuses when there is too little, but writes nothing.
+Two approvals for the same last units can therefore both succeed. The next section replaces
+this check with a reservation.
+
 ## Stock rules for orders *(planned)*
 
 | Action | Order status | Available | Reserved |
@@ -141,6 +182,9 @@ Each action is one transaction:
    dispatch or release. No match means abort.
 4. Insert the stock movements.
 5. Save the response with the idempotency key and commit.
+
+Orders approved before this exists hold no reservation, so they need one before they can be
+packed. Stock movements today describe `available` only and must also cover `reserved`.
 
 **Two approvals for the last units.** Both update the same stock record, so MongoDB
 gives one a write conflict. The driver aborts and reruns it with a new snapshot; the
@@ -183,4 +227,4 @@ one user and are kept for 24 hours.
 | Same key, different request | `422 IDEMPOTENCY_KEY_REUSED` |
 | Same key, at the same moment | The unique index makes one conflict; its retry finds the saved response |
 | First attempt failed | The key rolled back with everything else, so a retry runs normally |
-| New key, order already changed *(planned)* | `409 CONFLICT` from the status condition |
+| New key, order already changed | `409 CONFLICT` from the status or version condition |

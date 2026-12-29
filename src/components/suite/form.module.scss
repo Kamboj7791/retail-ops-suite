@@ -87,3 +87,33 @@
   gap: 0.625rem;
   justify-content: flex-end;
 }
+
+.group {
+  display: grid;
+  gap: 1rem;
+  padding-top: 1.125rem;
+  border-top: 1px solid var(--border);
+
+  legend {
+    // Taken out of the border line, where browsers place it.
+    float: left;
+    font-weight: 600;
+  }
+
+  > * {
+    clear: both;
+  }
+}
+
+.check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.875rem;
+
+  input {
+    width: 1rem;
+    height: 1rem;
+    accent-color: var(--primary);
+  }
+}

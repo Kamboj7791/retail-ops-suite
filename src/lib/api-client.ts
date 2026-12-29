@@ -12,6 +12,13 @@ export class ApiError extends Error {
 
 type Options = { idempotencyKey?: string };
 
+/** Reads from the API. Throws an ApiError when that fails. */
+export async function getJson<Result>(path: string, signal?: AbortSignal): Promise<Result> {
+  const response = await fetch(path, { signal });
+  if (!response.ok) throw new ApiError("This could not be loaded. Please try again.");
+  return (await response.json()) as Result;
+}
+
 /** Sends a change to the API. Throws an ApiError when it was refused or could not be sent. */
 export async function sendJson<Result = unknown>(
   method: "POST" | "PATCH",

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { NavLink } from "@/components/suite/nav-link";
 import styles from "@/components/suite/shell.module.scss";
+import { SuiteNav } from "@/components/suite/suite-nav";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/server/auth/auth";
 import { requirePageContext, revokeCurrentSession } from "@/server/auth/context";
@@ -32,21 +32,10 @@ export default async function SuiteLayout({ children }: { children: ReactNode })
           <p className={styles.brand}>Godown</p>
           <p className={styles.company}>{company.name}</p>
         </div>
-        <nav aria-label="Suite" className={styles.nav}>
-          <NavLink href="/app" exact>
-            Home
-          </NavLink>
-          <div className={styles.group} role="group" aria-label="Inventory">
-            <p aria-hidden>Inventory</p>
-            <NavLink href="/app/inventory" exact>
-              Overview
-            </NavLink>
-            <NavLink href="/app/inventory/products">Products</NavLink>
-            <NavLink href="/app/inventory/warehouses">Warehouses</NavLink>
-            <NavLink href="/app/inventory/movements">Stock history</NavLink>
-          </div>
-          {can(context.role, "users:manage") ? <NavLink href="/app/team">Team</NavLink> : null}
-        </nav>
+        <SuiteNav
+          canManageTeam={can(context.role, "users:manage")}
+          canManageCustomers={can(context.role, "customers:manage")}
+        />
         <div className={styles.account}>
           <div>
             <p className={styles.person}>{context.name}</p>

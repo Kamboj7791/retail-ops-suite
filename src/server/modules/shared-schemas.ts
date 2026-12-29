@@ -18,4 +18,7 @@ export const wholeNumber = (max: number) =>
     .min(0, "This cannot be negative.")
     .max(max, `This cannot be more than ${max.toLocaleString("en-IN")}.`);
 
+export const searchSchema = z.string().trim().max(80).default("");
+export const pageSchema = z.coerce.number().int().min(1).max(100_000).default(1);
+
 export const atLeastOne = (changes: object) => Object.values(changes).some((value) => value !== undefined);

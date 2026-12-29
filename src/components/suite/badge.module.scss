@@ -27,6 +27,10 @@
     --tone: var(--critical);
   }
 
+  &[data-tone="info"] {
+    --tone: var(--info);
+  }
+
   &[data-tone="neutral"] {
     --tone: var(--muted-foreground);
   }

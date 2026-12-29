@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Dialog } from "@/components/suite/dialog";
 import { Field, FormMessage } from "@/components/suite/field";
 import form from "@/components/suite/form.module.scss";
@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { sendJson } from "@/lib/api-client";
 import { formatNumber, readWholeNumber } from "@/lib/format";
 import { ADJUSTMENT_TYPES, ADJUSTMENTS, type AdjustmentType } from "@/lib/inventory";
+import { useRequestKey } from "@/lib/use-request-key";
 import { useSave } from "@/lib/use-save";
 import styles from "./adjust-stock.module.scss";
 
@@ -33,7 +34,7 @@ function AdjustForm({ productId, productName, warehouse, close }: Props & { clos
   const [type, setType] = useState<AdjustmentType>("RECEIPT");
   const [quantity, setQuantity] = useState("");
   const [reason, setReason] = useState("");
-  const lastRequest = useRef({ body: "", key: "" });
+  const requestKey = useRequestKey();
 
   const units = readWholeNumber(quantity);
   const after = units === null ? null : warehouse.available + ADJUSTMENTS[type].direction * units;
@@ -41,12 +42,8 @@ function AdjustForm({ productId, productName, warehouse, close }: Props & { clos
   function submit() {
     save(async () => {
       const body = { productId, warehouseId: warehouse.warehouseId, type, quantity: units, reason };
-      // Sending the same change again, for example after a lost connection, repeats its
-      // key. The server then answers with the first result instead of applying it twice.
-      const text = JSON.stringify(body);
-      if (lastRequest.current.body !== text) lastRequest.current = { body: text, key: crypto.randomUUID() };
       try {
-        await sendJson("POST", "/api/v1/stock-adjustments", body, { idempotencyKey: lastRequest.current.key });
+        await sendJson("POST", "/api/v1/stock-adjustments", body, { idempotencyKey: requestKey(body) });
         close();
       } finally {
         // Also after a failure: someone else may have changed the stock meanwhile.

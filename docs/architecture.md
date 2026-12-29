@@ -66,8 +66,54 @@ under the same `requestId`.
 | `GET /api/v1/stock-movements` | History | All |
 | `GET /api/v1/inventory/overview` | Overview figures | All |
 
+## Orders API
+
+| Request | Purpose | Roles |
+|---|---|---|
+| `GET /api/v1/customers` | Search, filter, sort, page | Admin, Sales |
+| `POST /api/v1/customers` | Create | Admin, Sales |
+| `GET /api/v1/customers/:id` | One customer | Admin, Sales |
+| `PATCH /api/v1/customers/:id` | Edit, archive, restore | Admin, Sales |
+| `GET /api/v1/orders` | Search, filter, sort, page | All; Warehouse from approved onwards |
+| `POST /api/v1/orders` | Create a draft | Admin, Sales |
+| `GET /api/v1/orders/:id` | One order with history and allowed actions | All; Warehouse from approved onwards |
+| `PATCH /api/v1/orders/:id` | Replace the contents of a draft | Admin, the creator |
+| `POST /api/v1/orders/:id/:action` | `submit`, `withdraw`, `cancel`, `approve`, `reject` | See below |
+| `GET /api/v1/inventory/availability` | Stock of some products in one warehouse | All |
+
+Every `POST` and `PATCH` on orders needs an `Idempotency-Key` header. Every change to an
+existing order also sends the `version` it was based on; an old version gives 409.
+
 Pages keep their filters in the address, so a filtered list can be shared and the back
 button works. A wrong filter in a page address is ignored; in the API it is an error.
+
+## Order workflow
+
+```mermaid
+stateDiagram-v2
+  [*] --> Draft
+  Draft --> Submitted: submit
+  Submitted --> Draft: withdraw
+  Submitted --> Approved: approve
+  Submitted --> Rejected: reject, with reason
+  Draft --> Cancelled: cancel, with reason
+  Submitted --> Cancelled: cancel, with reason
+  Approved --> Packed: pack (planned)
+  Packed --> Dispatched: dispatch (planned)
+  Dispatched --> Delivered: deliver (planned)
+  Approved --> Cancelled: cancel (planned)
+  Packed --> Cancelled: cancel (planned)
+```
+
+| Action | Who | Also checked |
+|---|---|---|
+| Submit | Creator or admin | Customer active, warehouse active, prices and GST rates unchanged |
+| Withdraw, cancel | Creator or admin | |
+| Approve | Admin | Warehouse active, enough stock right now |
+| Reject | Admin | |
+
+The table in `src/server/modules/orders/rules.ts` is the whole workflow: a change that is
+not in it cannot happen. The server also uses it to tell the page which buttons to show.
 
 ## Authentication
 
@@ -122,8 +168,8 @@ Only hashes of emails and addresses are stored.
 | Pack, dispatch, mark delivered | ✓ | | ✓ |
 | View revenue | ✓ | ✓ | |
 
-Permissions for customers and orders are defined and tested, and take effect when those
-modules are built.
+Packing, dispatch, cancelling after approval and revenue are defined, and take effect when
+those features are built.
 
 Admins cannot change their own role or access, and two admins cannot remove each other at
 the same moment, so a company always keeps an admin.
