@@ -1,5 +1,6 @@
 import "server-only";
 import { normalizeError } from "@/server/errors/normalize-error";
+import { assertSameOrigin } from "./same-origin";
 
 type RouteHandler<Context> = (request: Request, context: Context) => Promise<Response>;
 
@@ -13,6 +14,7 @@ export function apiHandler<Context = unknown>(handler: RouteHandler<Context>): R
     let response: Response;
 
     try {
+      assertSameOrigin(request);
       response = await handler(request, context);
     } catch (thrown) {
       const error = normalizeError(thrown);

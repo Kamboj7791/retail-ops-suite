@@ -1,0 +1,138 @@
+@use "../../styles/mixins" as *;
+
+.shell {
+  min-height: 100dvh;
+
+  @include from("lg") {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+  }
+}
+
+.skip {
+  position: absolute;
+  z-index: 10;
+  padding: 0.5rem 0.75rem;
+  background: var(--card);
+  transform: translateY(-150%);
+
+  &:focus {
+    transform: none;
+  }
+}
+
+.sidebar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem 1rem;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+
+  @include from("lg") {
+    position: sticky;
+    top: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    align-items: start;
+    height: 100dvh;
+    padding: 1.25rem 0.75rem;
+    border-right: 1px solid var(--border);
+    border-bottom: 0;
+  }
+}
+
+.identity {
+  min-width: 0;
+
+  @include from("lg") {
+    padding: 0 0.625rem 1rem;
+  }
+}
+
+.brand {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--primary);
+}
+
+.company {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav {
+  display: flex;
+  grid-row: 2;
+  grid-column: 1 / -1;
+  gap: 0.25rem;
+  overflow-x: auto;
+
+  @include from("lg") {
+    display: grid;
+  }
+}
+
+.navLink {
+  padding: 0.5rem 0.625rem;
+  border-radius: calc(var(--radius) - 2px);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  transition: background-color var(--duration-fast) var(--ease-out);
+
+  &:hover {
+    background: var(--muted);
+    color: var(--foreground);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+
+  &[aria-current="page"] {
+    background: var(--accent);
+    color: var(--accent-foreground);
+  }
+}
+
+.account {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+
+  @include from("lg") {
+    padding: 0.875rem 0.625rem 0;
+    border-top: 1px solid var(--border);
+  }
+}
+
+.person {
+  display: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+
+  @include from("sm") {
+    display: block;
+  }
+}
+
+.role {
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+
+.content {
+  min-width: 0;
+  padding: 1.5rem 1rem 3rem;
+
+  @include from("md") {
+    padding: 2.25rem 2.5rem 4rem;
+  }
+}
