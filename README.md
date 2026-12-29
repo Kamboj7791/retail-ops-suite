@@ -84,11 +84,14 @@ never print its value.
 - **Order items live inside the order.** They are always read together and keep the
   price at the time of sale.
 - **One warehouse per order.** No split shipments.
-- **The session holds no role or company.** Both are read from the database on every
-  request, so changes apply at once. This costs one indexed lookup per request.
+- **The session cookie holds only a session id.** The session, role and company are read
+  from the database on every request, so signing out, deactivation and role changes apply
+  at once. This costs two indexed lookups per request.
 - **Another company's record gives 404, not 403.** A 403 would confirm that it exists.
 - **Money is stored as whole paise.** No floating-point rounding.
 - **Indexes are not built on connect.** Each cold start would otherwise repeat the work.
+  Run `npm run db:indexes` (or `db:seed`) once on every new database: unique emails and
+  other rules depend on it.
 
 ## Packages beyond the required stack
 
@@ -107,8 +110,8 @@ and its lint configuration needs TypeScript below 6.1 and ESLint 9.
 
 ## Known gaps
 
-- Signing out clears the cookie in that browser. A copy of the cookie would keep working
-  for up to 12 hours after sign-in, unless the user is deactivated.
+- Signing out ends the current session only. There is no "sign out everywhere" button yet;
+  deactivating a user has that effect.
 - Users cannot change or reset a password yet, and admins cannot add users.
 - Login limits rely on `x-forwarded-for`. Vercel sets it reliably; another host must
   sit behind a proxy that overwrites it.

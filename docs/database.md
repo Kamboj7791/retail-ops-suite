@@ -1,7 +1,8 @@
 # Database
 
 This is the agreed design. Collections are added in the pull request that first uses
-them. `companies`, `users` and `loginattempts` exist today.
+them. `companies`, `users`, `sessions` and `loginattempts`
+exist today.
 
 ```mermaid
 erDiagram
@@ -72,6 +73,7 @@ Some indexes cannot start with `companyId`:
 
 - `users.email` is unique across companies, because login happens before the company
   is known.
+- Sessions are looked up by id, which is how the user and company become known.
 - Login attempts are keyed by account and IP address, for the same reason.
 - Expiry (TTL) indexes must have exactly one field.
 

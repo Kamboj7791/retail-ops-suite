@@ -59,10 +59,16 @@ under the same `requestId`.
   the same amount of work.
 - The session is an encrypted JWT in an `HttpOnly`, `SameSite=Lax` cookie, and `Secure`
   on HTTPS. It ends 12 hours after sign-in.
-- The cookie says who signed in, not what they may do. `getContext` loads the user on
-  every request and refuses the session if they are inactive or `sessionVersion` differs.
-  Role changes apply on the next request. Deactivation raises `sessionVersion`, so
+- Each sign-in creates a record in `sessions`, and the cookie carries only its id.
+  `getContext` loads the record and its user on every request. It refuses a session with
+  no record, an inactive user or a different `sessionVersion`.
+- Signing out deletes the record before clearing the cookie, so copies of the cookie stop
+  working. If the deletion fails, the user sees an error and stays signed in. Auth.js's own
+  sign-out URL is disabled because it hides that failure.
+- Role changes apply on the next request. Deactivation raises `sessionVersion`, so
   reactivating someone does not revive their old sessions.
+- Emails are trimmed and lowercased by one function, used by sign-in and the User model. A
+  unique index covers all companies.
 - Changes sent from another website are refused by comparing `Origin` with `Host`.
 
 ### Login limits
