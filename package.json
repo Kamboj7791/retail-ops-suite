@@ -16,6 +16,7 @@
     "test:watch": "node scripts/test.mjs",
     "db:dev": "node scripts/dev-db.mjs",
     "db:indexes": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/create-indexes.ts",
+    "db:reconcile": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/reconcile-reservations.ts",
     "db:seed": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/seed/index.ts"
   },
   "dependencies": {

@@ -12,8 +12,8 @@ import { getOrder } from "@/server/modules/orders/queries";
 import { updateDraftSchema } from "@/server/modules/orders/schema";
 import { updateProduct } from "@/server/modules/products/service";
 import { updateWarehouse } from "@/server/modules/warehouses/service";
-import { addProduct, addWarehouse, adjust, inventoryOf, movementsOf, newKey } from "../support/inventory";
-import { act, ADDRESS, createShop, type Shop, storedOrder } from "../support/orders";
+import { addProduct, addWarehouse, adjust, newKey } from "../support/inventory";
+import { act, ADDRESS, createShop, expectStockToAddUp, type Shop, storedOrder } from "../support/orders";
 import { setupTestDatabase } from "../support/test-database";
 
 setupTestDatabase();
@@ -144,6 +144,9 @@ describe("the workflow", () => {
     DRAFT: [],
     SUBMITTED: ["SUBMIT"],
     APPROVED: ["SUBMIT", "APPROVE"],
+    PACKED: ["SUBMIT", "APPROVE", "PACK"],
+    DISPATCHED: ["SUBMIT", "APPROVE", "PACK", "DISPATCH"],
+    DELIVERED: ["SUBMIT", "APPROVE", "PACK", "DISPATCH", "DELIVER"],
     REJECTED: ["SUBMIT", "REJECT"],
     CANCELLED: ["CANCEL"],
   };
@@ -151,6 +154,9 @@ describe("the workflow", () => {
   const ALLOWED: Record<string, Partial<Record<OrderAction, OrderStatus>>> = {
     DRAFT: { SUBMIT: "SUBMITTED", CANCEL: "CANCELLED" },
     SUBMITTED: { WITHDRAW: "DRAFT", CANCEL: "CANCELLED", APPROVE: "APPROVED", REJECT: "REJECTED" },
+    APPROVED: { REPORT: "APPROVED", PACK: "PACKED", CANCEL: "CANCELLED" },
+    PACKED: { DISPATCH: "DISPATCHED", CANCEL: "CANCELLED" },
+    DISPATCHED: { DELIVER: "DELIVERED" },
   };
 
   it.each(Object.keys(PATHS) as OrderStatus[])("allows exactly the listed changes from %s", async (status) => {
@@ -170,15 +176,7 @@ describe("the workflow", () => {
         expect(await storedOrder(shop.admin, id)).toEqual(before);
       }
     }
-  });
-
-  it("refuses statuses that belong to later work for every action", async () => {
-    for (const status of ["PACKED", "DISPATCHED", "DELIVERED"] as const) {
-      const { id } = await shop.order(shop.admin);
-      await OrderModel.collection.updateOne({ _id: (await storedOrder(shop.admin, id))._id }, { $set: { status } });
-      for (const action of ORDER_ACTIONS) await expect(act(shop.admin, id, action)).rejects.toMatchObject({ code: "CONFLICT" });
-      expect((await getOrder(shop.admin, id)).actions).toEqual([]);
-    }
+    await expectStockToAddUp(shop.admin);
   });
 
   it("gives each role only its own actions", async () => {
@@ -195,11 +193,22 @@ describe("the workflow", () => {
     for (const action of ["WITHDRAW", "CANCEL"] as const) {
       await expect(act(shop.sales, other.id, action)).rejects.toMatchObject({ code: "FORBIDDEN" });
     }
-    for (const action of ORDER_ACTIONS) {
+    for (const action of ["SUBMIT", "WITHDRAW", "CANCEL", "APPROVE", "REJECT"] as const) {
       await expect(act(shop.staff, mine.id, action, 1)).rejects.toMatchObject({ code: "FORBIDDEN" });
     }
     // One admin may approve their own order.
     await act(shop.admin, other.id, "APPROVE");
+    await act(shop.admin, mine.id, "APPROVE");
+
+    // From approval on, sales can only watch, even their own order.
+    for (const action of ["REPORT", "PACK", "DISPATCH", "DELIVER"] as const) {
+      await expect(act(shop.sales, mine.id, action)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    }
+    await expect(act(shop.sales, mine.id, "CANCEL")).rejects.toThrow("Only an admin can cancel");
+    await expect(act(shop.staff, mine.id, "CANCEL")).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect((await getOrder(shop.sales, mine.id)).actions).toEqual([]);
+    expect((await getOrder(shop.staff, mine.id)).actions).toEqual(["REPORT", "PACK"]);
+    expect((await getOrder(shop.admin, mine.id)).actions).toEqual(["CANCEL", "REPORT", "PACK"]);
   });
 
   it("does not approve a version the admin has not seen", async () => {
@@ -289,7 +298,7 @@ describe("what is agreed at submission", () => {
 });
 
 describe("stock", () => {
-  it("warns at submission by showing stock, and refuses approval when it is short", async () => {
+  it("shows stock at submission, and refuses approval when it is short", async () => {
     const lamp = await addProduct(shop.admin, { name: "Lamp" });
     const elsewhere = await addWarehouse(shop.admin);
     await adjust(shop.admin, lamp, elsewhere, { quantity: 50 });
@@ -308,20 +317,6 @@ describe("stock", () => {
     expect((await storedOrder(shop.admin, id)).status).toBe("SUBMITTED");
     await adjust(shop.admin, lamp, shop.warehouse, { quantity: 1 });
     await act(shop.admin, id, "APPROVE");
-  });
-
-  it("is never changed by an order, and is not reserved yet", async () => {
-    const before = [await inventoryOf(shop.admin), await movementsOf(shop.admin)];
-    const ids: string[] = [];
-    for (let index = 0; index < 2; index += 1) {
-      const { id } = await shop.order(shop.sales, { items: [{ productId: shop.product, quantity: 100 }] });
-      await act(shop.sales, id, "SUBMIT");
-      await act(shop.admin, id, "APPROVE");
-      ids.push(id);
-    }
-    // Known limit until reservations exist: both orders for the same 100 units are approved.
-    expect(ids).toHaveLength(2);
-    expect([await inventoryOf(shop.admin), await movementsOf(shop.admin)]).toEqual(before);
   });
 });
 

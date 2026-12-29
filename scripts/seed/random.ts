@@ -15,3 +15,5 @@ export function createRandom(seed: number) {
     pick: <T>(list: T[]): T => list[integer(0, list.length - 1)]!,
   };
 }
+
+export type Random = ReturnType<typeof createRandom>;

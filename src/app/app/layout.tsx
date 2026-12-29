@@ -35,6 +35,7 @@ export default async function SuiteLayout({ children }: { children: ReactNode })
         <SuiteNav
           canManageTeam={can(context.role, "users:manage")}
           canManageCustomers={can(context.role, "customers:manage")}
+          canFulfil={can(context.role, "orders:fulfil")}
         />
         <div className={styles.account}>
           <div>

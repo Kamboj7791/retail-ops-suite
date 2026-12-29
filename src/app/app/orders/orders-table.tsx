@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { OrderBadge } from "@/components/suite/badge";
+import { Badge, OrderBadge } from "@/components/suite/badge";
 import { SortHeader } from "@/components/suite/list-controls";
 import table from "@/components/suite/table.module.scss";
 import { formatDateTime, formatNumber, formatPaise } from "@/lib/format";
@@ -62,7 +62,7 @@ export function OrdersTable({ orders, hideCustomer = false, sorting }: Props) {
             <td className={`${table.wide} ${table.number}`}>{formatNumber(order.itemCount)}</td>
             <td className={table.number}>{formatPaise(order.totalPaise)}</td>
             <td>
-              <OrderBadge status={order.status} />
+              {order.hasProblem ? <Badge tone="critical">Problem reported</Badge> : <OrderBadge status={order.status} />}
             </td>
           </tr>
         ))}

@@ -53,6 +53,9 @@ describe("adjusting stock", () => {
       previousQuantity: 40,
       quantityChange: -15,
       newQuantity: 25,
+      previousReserved: 0,
+      reservedChange: 0,
+      newReserved: 0,
       reason: "Dropped",
       createdAt: expect.any(Date),
     });

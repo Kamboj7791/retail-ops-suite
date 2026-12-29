@@ -190,6 +190,7 @@ describe("indexes", () => {
     expect(await keys("inventory")).toEqual(["companyId,productId,warehouseId unique", "companyId,warehouseId,productId"]);
     expect(await keys("stockmovements")).toEqual([
       "companyId,createdAt,_id", "companyId,productId,createdAt,_id", "companyId,warehouseId,createdAt,_id",
+      "companyId,orderId,type,productId,warehouseId unique",
     ]);
     expect(await keys("idempotencykeys")).toEqual(["companyId,userId,key unique", "createdAt ttl"]);
   });

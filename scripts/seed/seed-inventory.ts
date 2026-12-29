@@ -8,6 +8,7 @@ import { WarehouseModel } from "@/server/db/models/warehouse";
 import { scoped } from "@/server/db/tenant-scope";
 import { withTransaction } from "@/server/db/transaction";
 import { buildInventory } from "./build-inventory";
+import { ORDER_DAYS } from "./build-orders";
 import { INVENTORY } from "./catalogue";
 
 /**
@@ -16,6 +17,8 @@ import { INVENTORY } from "./catalogue";
  */
 export async function seedInventory(now = new Date()): Promise<string[]> {
   const report: string[] = [];
+  // The orders continue the stock history from here.
+  const end = new Date(now.getTime() - ORDER_DAYS * 24 * 60 * 60 * 1000);
 
   for (const [index, [slug, content]] of Object.entries(INVENTORY).entries()) {
     const company = await CompanyModel.findOne({ slug }, "name").lean();
@@ -30,7 +33,7 @@ export async function seedInventory(now = new Date()): Promise<string[]> {
     const staff = await UserModel.find(scoped(context, { role: { $in: ["ADMIN" as const, "WAREHOUSE" as const] } }), "_id")
       .sort({ email: 1 })
       .lean();
-    const data = buildInventory(content, { ...context, staff: staff.map(({ _id }) => _id) }, now, 1000 + index);
+    const data = buildInventory(content, { ...context, staff: staff.map(({ _id }) => _id) }, end, 1000 + index);
 
     const added = await withTransaction(async (session) => {
       // Makes two seeds running at once take turns, so the second one sees the first's data.

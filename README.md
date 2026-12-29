@@ -11,7 +11,7 @@ supply retail stores, with one login, one database and one set of stock rules.
 | Sign-in, roles, company separation, team management | Done |
 | Inventory: products, warehouses, stock adjustments, history | Done |
 | Customers and orders: drafts, approval workflow, history | Done |
-| Stock reservation, packing, dispatch | Not started (design in [docs/database.md](docs/database.md)) |
+| Stock reservation, packing, dispatch, delivery | Done |
 | Company dashboard (orders and revenue) | Not started |
 | Brand page (Saanjh) | Not started |
 | AI assistant | Not started |
@@ -40,15 +40,37 @@ Every account uses the `SEED_PASSWORD` you chose. The companies and people are f
 | Sales | `sales@meridian.example` | `sales@kaveri.example` |
 | Warehouse | `warehouse@meridian.example` | `warehouse@kaveri.example` |
 
-Each company gets 120 products, its own warehouses (3 and 2) and 90 days of stock
-history, plus 40 customers and 60 orders. The figures are the same on every machine; dates
-count back from today. The seeded orders are drafts, waiting for approval, rejected or
-cancelled. None is approved, because approval does not reserve stock yet.
+Each company gets 120 products, its own warehouses (3 and 2), 40 customers, 1,050 orders in
+every status and about 7,000 stock movements over five months. The orders are played through
+time under the application's own rules, so reservations, stock and history agree. The records
+are the same on every machine; dates count back from today, and database ids differ.
 
-Running `npm run db:seed` again restores the accounts and signs them out. A company that
-already has products keeps its inventory exactly as it is, and one that already has
-customers or orders keeps those. Products from before GST rates existed get 18%. The seed
-deletes nothing.
+Running `npm run db:seed` again restores the accounts and signs them out. It never deletes or
+changes other records: a company that has products, customers or orders keeps them as they
+are, and only products without a GST rate get 18%. A company whose stock changed in the last
+60 days gets no demo orders, because they would contradict its stock history.
+
+**Starting over with fresh demo data.** This deletes everything in that database, so only do
+it with a demo database:
+
+- *Local:* stop `npm run db:dev`, delete the folder `.data/mongodb`, start it again and run
+  `npm run db:seed`.
+- *MongoDB Atlas:* leave the old database alone. Put a new database name in `MONGODB_URI`, run
+  `npm run db:seed`, check the result, and drop the old database in Atlas afterwards.
+
+### Updating from a version without stock reservations
+
+Orders approved by that version hold no stock. The app says so on each of them and refuses to
+pack them. After updating, run:
+
+```bash
+npm run db:reconcile
+```
+
+It reserves stock for each of them, oldest first, whole orders only, and lists the ones there
+is not enough stock for. Those stay as they are: restock and run it again, or cancel them.
+Running it twice does no harm. The history shows these reservations as made by the system, at
+the time you ran it, and names who had approved the order.
 
 ### Commands
 
@@ -59,6 +81,7 @@ deletes nothing.
 | `npm test` | Unit and integration tests |
 | `npm run build` | Production build; needs no secrets |
 | `npm run db:seed` | Create indexes and any missing demo data |
+| `npm run db:reconcile` | Reserve stock for orders approved by an older version |
 | `npm run db:indexes` | Create missing collections and indexes only |
 
 Integration tests start a real MongoDB replica set, because transactions do not
@@ -95,6 +118,12 @@ never print its value.
   from the database on every request, so signing out, deactivation and role changes apply
   at once. This costs two indexed lookups per request.
 - **Another company's record gives 404, not 403.** A 403 would confirm that it exists.
+- **An order leaves complete or not at all.** Packing needs an exact count of every product,
+  so there are no part shipments and one order is one shipment.
+- **Only admins cancel approved or packed orders.** Dispatched orders cannot be cancelled;
+  goods that come back are recorded as a customer return.
+- **Damaged units never go back on sale.** Cancelling an order asks how many of its units are
+  damaged or missing, and removes those in the same step that releases the rest.
 - **An order freezes when it is submitted.** Prices, GST rates and customer details are
   copied from the database, never taken from the browser. If a price changed since the draft
   was saved, submitting stops until someone saves the draft again and sees the new total.
@@ -133,11 +162,12 @@ and its lint configuration needs TypeScript below 6.1 and ESLint 9.
 
 ## Known gaps
 
-- **Approval checks stock but does not reserve it.** Two orders for the same last units can
-  both be approved, and approved orders do not lower available stock. Do not use the order
-  module for real sales until stock reservation is added.
-- Approved orders cannot be packed, dispatched or cancelled yet, because each of those has
-  to move stock.
+- No part shipments, no stock transfer between warehouses, and no way to undo a dispatch. If a
+  shipment comes back, record a customer return.
+- Between finding a damaged unit and recording it, the system counts it as sellable. It is
+  protected if it belongs to a reservation, and not if it is available stock.
+- Many approvals of the same product at the same moment take turns. A request that has waited
+  10 seconds gives up, changes nothing and asks the user to try again.
 - Signing out ends the current session only. There is no "sign out everywhere" button yet;
   deactivating a user has that effect.
 - Users cannot change or reset a password yet, and admins cannot add users.
@@ -147,8 +177,6 @@ and its lint configuration needs TypeScript below 6.1 and ESLint 9.
   nonces, which would stop pages from being served statically.
 - After a connection is lost mid-transaction, the affected records can refuse writes for
   up to a minute. See "Lost connections" in [docs/database.md](docs/database.md).
-- Reserved stock is always 0 until approval reserves stock. There is no transfer between warehouses:
-  record it as a removal in one and a receipt in the other.
 - History is protected by the application. Someone with direct write access to the
   database could still change it; preventing that needs a database user limited to
   inserting into `stockmovements`.

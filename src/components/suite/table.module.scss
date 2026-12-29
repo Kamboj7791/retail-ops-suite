@@ -169,3 +169,12 @@
 .warning {
   color: var(--warning);
 }
+
+.link {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+
+  &:hover {
+    color: var(--foreground);
+  }
+}

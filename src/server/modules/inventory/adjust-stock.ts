@@ -74,8 +74,9 @@ async function applyAdjustment(
     quantityChange,
     newQuantity: updated.available,
   };
+  const reserved = { previousReserved: updated.reserved, reservedChange: 0, newReserved: updated.reserved };
   const [movement] = await StockMovementModel.create(
-    [{ ...record, ...quantities, userId: context.userId, type: input.type, reason: input.reason }],
+    [{ ...record, ...quantities, ...reserved, userId: context.userId, type: input.type, reason: input.reason }],
     { session },
   );
   return { movementId: movement!._id.toString(), ...quantities };

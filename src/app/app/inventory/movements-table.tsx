@@ -1,7 +1,7 @@
 import Link from "next/link";
 import table from "@/components/suite/table.module.scss";
 import { formatChange, formatDateTime, formatNumber } from "@/lib/format";
-import { ADJUSTMENTS } from "@/lib/inventory";
+import { movementLabel } from "@/lib/inventory";
 import type { MovementSummary } from "@/server/modules/inventory/movements";
 
 type Props = { movements: MovementSummary[]; empty: string; hideProduct?: boolean };
@@ -17,10 +17,10 @@ export function MovementsTable({ movements, empty, hideProduct = false }: Props)
             Warehouse
           </th>
           <th scope="col" className={table.number}>
-            Units
+            Available
           </th>
-          <th scope="col" className={`${table.wide} ${table.number}`}>
-            Before and after
+          <th scope="col" className={table.number}>
+            Reserved
           </th>
           <th scope="col" className={table.wide}>
             By
@@ -32,8 +32,8 @@ export function MovementsTable({ movements, empty, hideProduct = false }: Props)
       </thead>
       <tbody>
         {movements.map((movement) => {
-          const { product, warehouse, user, reason } = movement;
-          const type = ADJUSTMENTS[movement.type].label;
+          const { product, warehouse, user, approvedBy, reason, order } = movement;
+          const type = movementLabel(movement.type);
           const when = formatDateTime(movement.createdAt);
           return (
             <tr key={movement.id}>
@@ -45,7 +45,17 @@ export function MovementsTable({ movements, empty, hideProduct = false }: Props)
                     {product.name}
                   </Link>
                 )}
-                <span className={table.sub}>{hideProduct ? reason : `${type}. ${reason}`}</span>
+                <span className={table.sub}>
+                  {hideProduct ? null : `${type}. `}
+                  {order ? (
+                    <Link href={`/app/orders/${order.id}`} className={table.link}>
+                      {order.number}
+                    </Link>
+                  ) : null}
+                  {order ? ": " : null}
+                  {reason}
+                  {approvedBy ? `. Originally approved by ${approvedBy}.` : null}
+                </span>
                 <span className={table.narrow}>
                   {warehouse.code}, {user}, {when}
                 </span>
@@ -53,10 +63,8 @@ export function MovementsTable({ movements, empty, hideProduct = false }: Props)
               <td className={table.wide}>
                 <span className={table.code}>{warehouse.code}</span>
               </td>
-              <td className={table.number}>{formatChange(movement.quantityChange)}</td>
-              <td className={`${table.wide} ${table.number} ${table.quiet}`}>
-                {formatNumber(movement.previousQuantity)} → {formatNumber(movement.newQuantity)}
-              </td>
+              <Change before={movement.previousQuantity} change={movement.quantityChange} after={movement.newQuantity} />
+              <Change before={movement.previousReserved} change={movement.reservedChange} after={movement.newReserved} />
               <td className={table.wide}>{user}</td>
               <td className={`${table.wide} ${table.quiet}`}>
                 <time dateTime={movement.createdAt}>{when}</time>
@@ -66,5 +74,17 @@ export function MovementsTable({ movements, empty, hideProduct = false }: Props)
         })}
       </tbody>
     </table>
+  );
+}
+
+function Change({ before, change, after }: { before: number; change: number; after: number }) {
+  if (change === 0) return <td className={`${table.number} ${table.quiet}`}>{formatNumber(after)}</td>;
+  return (
+    <td className={`${table.number} ${table.nowrap}`}>
+      {formatChange(change)}
+      <span className={table.sub}>
+        {formatNumber(before)} → {formatNumber(after)}
+      </span>
+    </td>
   );
 }

@@ -9,10 +9,10 @@ import styles from "./shell.module.scss";
 
 type App = { name: string; icon: ComponentType; paths: string[]; links: [href: string, label: string, exact?: true][] };
 
-type SuiteNavProps = { canManageTeam: boolean; canManageCustomers: boolean };
+type SuiteNavProps = { canManageTeam: boolean; canManageCustomers: boolean; canFulfil: boolean };
 
 /** The app switcher, and the pages of the app that is open. */
-export function SuiteNav({ canManageTeam, canManageCustomers }: SuiteNavProps) {
+export function SuiteNav({ canManageTeam, canManageCustomers, canFulfil }: SuiteNavProps) {
   const pathname = usePathname();
   const home: App = {
     name: "Home",
@@ -35,8 +35,12 @@ export function SuiteNav({ canManageTeam, canManageCustomers }: SuiteNavProps) {
     {
       name: "Orders",
       icon: LuClipboardList,
-      paths: ["/app/orders", "/app/customers"],
-      links: [["/app/orders", "Orders"], ...(canManageCustomers ? [["/app/customers", "Customers"] as [string, string]] : [])],
+      paths: ["/app/orders", "/app/fulfilment", "/app/customers"],
+      links: [
+        ["/app/orders", "Orders"],
+        ...(canFulfil ? [["/app/fulfilment", "Fulfilment"] as [string, string]] : []),
+        ...(canManageCustomers ? [["/app/customers", "Customers"] as [string, string]] : []),
+      ],
     },
   ];
   const isIn = ({ paths }: App) => paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));

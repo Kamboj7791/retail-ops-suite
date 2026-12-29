@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ORDER_STATUSES } from "@/lib/orders";
+import { ORDER_STATUSES, type OrderAction } from "@/lib/orders";
 import { MAX_DISCOUNT_BPS, MAX_ITEMS, MAX_QUANTITY } from "@/lib/pricing";
 import { idSchema, pageSchema, searchSchema } from "../shared-schemas";
 
@@ -32,10 +32,53 @@ const version = z.int().min(1);
 
 export const updateDraftSchema = orderContentSchema.extend({ version });
 
-export const changeStatusSchema = z.strictObject({
-  version,
-  reason: z.string().trim().min(3, "Say why, in at least 3 characters.").max(300, "Use at most 300 characters.").optional(),
-});
+const reason = z
+  .string({ error: "Say why." })
+  .trim()
+  .min(3, "Say why, in at least 3 characters.")
+  .max(300, "Use at most 300 characters.");
+
+const quantities = z
+  .array(
+    z.strictObject({
+      productId: idSchema,
+      quantity: z.int("Enter a whole number.").min(1, "Enter at least 1.").max(MAX_QUANTITY, "This is too large."),
+    }),
+  )
+  .max(MAX_ITEMS);
+
+/** Everything an action can bring along. The schemas below say which action takes what. */
+export type ActionInput = {
+  version: number;
+  reason?: string;
+  unusable?: z.infer<typeof quantities>;
+  items?: z.infer<typeof quantities>;
+  carrier?: string;
+  reference?: string;
+};
+
+const nothing = z.strictObject({ version });
+
+export const ACTION_SCHEMAS: Record<OrderAction, z.ZodType<ActionInput>> = {
+  SUBMIT: nothing,
+  WITHDRAW: nothing,
+  APPROVE: nothing,
+  DELIVER: nothing,
+  REJECT: z.strictObject({ version, reason }),
+  /** `unusable`: reserved units that are damaged or missing, and must not be sold again. */
+  CANCEL: z.strictObject({ version, reason, unusable: quantities.optional() }),
+  REPORT: z.strictObject({ version, reason, unusable: quantities.min(1, "Say how many units are damaged or missing.") }),
+  PACK: z.strictObject({ version, items: quantities.min(1, "Count every product.") }),
+  DISPATCH: z.strictObject({
+    version,
+    carrier: z
+      .string({ error: "Say who carries it." })
+      .trim()
+      .min(2, "Say who carries it.")
+      .max(80, "Use at most 80 characters."),
+    reference: z.string().trim().max(80, "Use at most 80 characters.").default(""),
+  }),
+};
 
 export const ORDER_SORTS = ["date", "total"] as const;
 
@@ -57,5 +100,4 @@ export const availabilitySchema = z.strictObject({
 
 export type OrderContent = z.infer<typeof orderContentSchema>;
 export type UpdateDraftInput = z.infer<typeof updateDraftSchema>;
-export type ChangeStatusInput = z.infer<typeof changeStatusSchema>;
 export type ListOrdersQuery = z.infer<typeof listOrdersSchema>;
