@@ -1,0 +1,47 @@
+@use "../../../../styles/mixins" as *;
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.25rem;
+  margin-top: 2.25rem;
+
+  @include from("xl") {
+    grid-template-columns: minmax(0, 1fr) 17rem;
+    gap: 3.5rem;
+  }
+
+  h2 {
+    font-weight: 600;
+  }
+}
+
+.totals {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+
+  @include from("sm") {
+    width: 20rem;
+    margin-left: auto;
+  }
+}
+
+.aside dl {
+  margin-top: 1.125rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+
+  dt {
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
+  }
+
+  dd {
+    margin-bottom: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+.notes {
+  white-space: pre-line;
+}

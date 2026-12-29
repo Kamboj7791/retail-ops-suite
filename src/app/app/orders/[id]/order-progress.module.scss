@@ -1,0 +1,102 @@
+@use "../../../../styles/mixins" as *;
+
+.progress {
+  --step: var(--border);
+
+  display: grid;
+  margin-top: 1.5rem;
+
+  @include from("md") {
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+  }
+
+  li {
+    position: relative;
+    display: flex;
+    gap: 0.75rem;
+    align-items: baseline;
+    padding: 0 0 1rem 1.5rem;
+    color: var(--muted-foreground);
+
+    // The line to the next step.
+    &:not(:last-child)::before {
+      position: absolute;
+      top: 0.875rem;
+      bottom: -0.25rem;
+      left: 0.3125rem;
+      width: 2px;
+      background: var(--step);
+      content: "";
+    }
+
+    // The marker.
+    &::after {
+      position: absolute;
+      top: 0.3125rem;
+      left: 0;
+      width: 0.75rem;
+      height: 0.75rem;
+      border: 2px solid var(--step);
+      border-radius: 50%;
+      background: var(--background);
+      content: "";
+    }
+
+    @include from("md") {
+      display: block;
+      padding: 1.375rem 1rem 0 0;
+
+      &:not(:last-child)::before {
+        top: 0.3125rem;
+        right: 0;
+        bottom: auto;
+        left: 0.75rem;
+        width: auto;
+        height: 2px;
+      }
+
+      &::after {
+        top: 0;
+      }
+    }
+  }
+
+  [data-state="done"] {
+    --step: var(--primary);
+
+    &::after {
+      background: var(--step);
+    }
+  }
+
+  [data-state="current"] {
+    color: var(--foreground);
+
+    &::after {
+      border-width: 3px;
+      border-color: var(--primary);
+    }
+  }
+
+  [data-state="ended"] {
+    --step: var(--muted-foreground);
+
+    color: var(--foreground);
+
+    &::after {
+      background: var(--step);
+    }
+  }
+
+  time {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+  }
+}
+
+.name {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
