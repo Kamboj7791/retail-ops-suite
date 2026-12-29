@@ -91,6 +91,15 @@ describe("adjusting stock", () => {
     expect(await inventoryOf(company.admin)).toEqual([]);
   });
 
+  it("leaves no audit record behind when a later step fails", async () => {
+    vi.spyOn(IdempotencyKeyModel, "updateOne").mockImplementationOnce(() => {
+      throw new Error("disk full");
+    });
+    await expect(adjust(company.admin, product, warehouse)).rejects.toThrow("disk full");
+    expect(await movementsOf(company.admin)).toEqual([]);
+    expect(await inventoryOf(company.admin)).toEqual([]);
+  });
+
   it("undoes the stock change when the audit record cannot be saved", async () => {
     await adjust(company.admin, product, warehouse, { quantity: 5 });
     vi.spyOn(StockMovementModel, "create").mockRejectedValueOnce(new Error("disk full"));
