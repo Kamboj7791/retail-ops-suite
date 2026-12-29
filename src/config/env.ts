@@ -11,6 +11,9 @@ const envSchema = z.object({
     .string({ error: "is required" })
     .regex(/^mongodb(\+srv)?:\/\//, "must start with mongodb:// or mongodb+srv://")
     .refine(namesDatabase, "must include a database name, e.g. ...mongodb.net/godown"),
+  // Read by Auth.js itself; validated here so that a weak or missing value stops startup.
+  AUTH_SECRET: z.string({ error: "is required" }).min(32, "must have at least 32 characters"),
+  AUTH_URL: z.url("must be a full URL").optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
