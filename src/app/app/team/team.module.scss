@@ -1,0 +1,105 @@
+@use "../../../styles/mixins" as *;
+
+.wrapper {
+  max-width: 56rem;
+  margin-top: 1rem;
+}
+
+.status {
+  min-height: 1.5rem;
+  font-size: 0.875rem;
+
+  &[data-kind="saved"] {
+    color: var(--positive);
+  }
+
+  &[data-kind="failed"] {
+    color: var(--destructive);
+  }
+}
+
+.table {
+  width: 100%;
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  border-collapse: collapse;
+
+  th {
+    padding: 0.5rem 0.75rem 0.5rem 0;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+    text-align: left;
+  }
+
+  td {
+    padding: 0.75rem 0.75rem 0.75rem 0;
+    border-top: 1px solid var(--border);
+  }
+
+  select {
+    height: 2rem;
+    padding: 0 0.5rem;
+    border: 1px solid var(--input);
+    border-radius: calc(var(--radius) - 2px);
+    background: var(--card);
+
+    &:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 1px;
+    }
+  }
+
+  // Three columns do not fit a phone: stack each person's details instead.
+  @media (max-width: 39.99rem) {
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    tr {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 0.625rem 1rem;
+      align-items: center;
+      padding: 0.875rem 0;
+      border-top: 1px solid var(--border);
+    }
+
+    td {
+      padding: 0;
+      border: 0;
+
+      &:first-child {
+        grid-column: 1 / -1;
+      }
+    }
+  }
+}
+
+.name {
+  display: block;
+  font-weight: 500;
+}
+
+.email {
+  color: var(--muted-foreground);
+}
+
+.access {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+
+  [data-active="true"] {
+    color: var(--positive);
+  }
+
+  [data-active="false"] {
+    color: var(--destructive);
+  }
+}
