@@ -1,20 +1,20 @@
 import "server-only";
 import { Types } from "mongoose";
 import { PAGE_SIZE } from "@/lib/inventory";
-import type { OrderAction, OrderStatus } from "@/lib/orders";
+import type { OrderAction, OrderStatus, ProductQuantity } from "@/lib/orders";
 import type { OrderTotals } from "@/lib/pricing";
 import type { RequestContext } from "@/server/auth/context";
 import { authorize } from "@/server/auth/permissions";
-import { type Order, type OrderCustomer, OrderModel } from "@/server/db/models/order";
+import { type Order, type OrderCustomer, OrderModel, type Shipment } from "@/server/db/models/order";
 import { ProductModel } from "@/server/db/models/product";
 import { UserModel } from "@/server/db/models/user";
 import { WarehouseModel } from "@/server/db/models/warehouse";
 import { notFound, parseId } from "@/server/db/object-id";
 import { scoped } from "@/server/db/tenant-scope";
 import { searchFilter } from "../search";
-import { availableActions, mayWrite, visibleOrders } from "./rules";
+import { availableActions, HOLDS_STOCK, mayWrite, visibleOrders } from "./rules";
 import type { ListOrdersQuery } from "./schema";
-import { availableIn } from "./stock-check";
+import { availableIn, hasReservation } from "./stock";
 
 export type OrderSummary = {
   id: string;
@@ -24,6 +24,8 @@ export type OrderSummary = {
   itemCount: number;
   totalPaise: number;
   createdAt: string;
+  /** Damaged or missing units were reported, and nobody has dealt with it yet. */
+  hasProblem: boolean;
 };
 
 export type OrderPage = { orders: OrderSummary[]; total: number; page: number; pageCount: number };
@@ -37,11 +39,11 @@ export async function listOrders(context: RequestContext, query: ListOrdersQuery
     ...(query.warehouse && { warehouseId: parseId(query.warehouse, "Warehouse") }),
     ...searchFilter(query.q),
     ...visibleOrders(context),
-    ...(query.status && { status: { $in: visibleStatuses(context, query.status) } }),
+    ...(query.status && { status: query.status }),
   });
   const direction = query.dir === "asc" ? 1 : -1;
   const [rows, total] = await Promise.all([
-    OrderModel.find(filter, "number status customer.name items.quantity totalPaise createdAt")
+    OrderModel.find(filter, "number status customer.name items.quantity totalPaise createdAt problemItems")
       .sort({ [SORT_FIELDS[query.sort]]: direction, _id: direction })
       .skip((query.page - 1) * PAGE_SIZE)
       .limit(PAGE_SIZE)
@@ -58,6 +60,7 @@ export async function listOrders(context: RequestContext, query: ListOrdersQuery
       itemCount: row.items.length,
       totalPaise: row.totalPaise,
       createdAt: row.createdAt.toISOString(),
+      hasProblem: hasProblem(row),
     })),
     total,
     page: query.page,
@@ -65,11 +68,9 @@ export async function listOrders(context: RequestContext, query: ListOrdersQuery
   };
 }
 
-/** The status asked for, or none when the user may not see it. */
-function visibleStatuses(context: RequestContext, status: OrderStatus): OrderStatus[] {
-  const visible = visibleOrders(context).status?.$in;
-  return !visible || visible.includes(status) ? [status] : [];
-}
+/** Packing the order after all settles the report. */
+const hasProblem = ({ status, problemItems }: Pick<Order, "status" | "problemItems">) =>
+  status === "APPROVED" && problemItems !== undefined;
 
 export type OrderDetail = OrderTotals & {
   id: string;
@@ -83,6 +84,10 @@ export type OrderDetail = OrderTotals & {
   notes: string;
   items: (Omit<Order["items"][number], "productId"> & { productId: string; available: number })[];
   timeline: { action: Order["timeline"][number]["action"]; from: OrderStatus | null; to: OrderStatus; user: string; at: string; reason: string }[];
+  /** Whether stock is reserved for this order right now. */
+  holdsStock: boolean;
+  problem: ProductQuantity[] | null;
+  shipment: Shipment | null;
   createdBy: string;
   createdAt: string;
   canEdit: boolean;
@@ -92,10 +97,11 @@ export type OrderDetail = OrderTotals & {
 export async function getOrder(context: RequestContext, id: string): Promise<OrderDetail> {
   const order = await findVisible(context, id);
   const userIds = [order.createdBy, ...order.timeline.map(({ userId }) => userId)];
-  const [users, warehouse, stock] = await Promise.all([
+  const [users, warehouse, stock, holdsStock] = await Promise.all([
     UserModel.find(scoped(context, { _id: { $in: userIds } }), "name").lean(),
     WarehouseModel.findOne(scoped(context, { _id: order.warehouseId }), "code name").lean(),
     availableIn(context, order.warehouseId, order.items.map(({ productId }) => productId)),
+    HOLDS_STOCK.includes(order.status) && hasReservation(context, order._id),
   ]);
   const nameOf = (userId: Types.ObjectId) => users.find(({ _id }) => _id.equals(userId))?.name ?? "Former user";
 
@@ -121,10 +127,16 @@ export async function getOrder(context: RequestContext, id: string): Promise<Ord
     timeline: order.timeline.map(({ action, from, to, userId, at, reason }) => ({
       action, from, to, reason, user: nameOf(userId), at: at.toISOString(),
     })),
+    holdsStock,
+    problem: hasProblem(order)
+      ? order.problemItems!.map(({ productId, quantity }) => ({ productId: productId.toString(), quantity }))
+      : null,
+    shipment: order.shipment ?? null,
     createdBy: nameOf(order.createdBy),
     createdAt: order.createdAt.toISOString(),
     canEdit: order.status === "DRAFT" && mayWrite(context, order),
-    actions: availableActions(context, order),
+    // Without reserved stock there is nothing to pack.
+    actions: availableActions(context, order).filter((action) => action !== "PACK" || holdsStock),
   };
 }
 

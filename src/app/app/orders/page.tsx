@@ -13,7 +13,7 @@ import { can } from "@/server/auth/permissions";
 import { readPageQuery, type SearchParams } from "@/server/http/read-query";
 import { listOrders } from "@/server/modules/orders/queries";
 import { type ListOrdersQuery, listOrdersSchema } from "@/server/modules/orders/schema";
-import { visibleOrders } from "@/server/modules/orders/rules";
+import { FULFILMENT } from "@/server/modules/orders/rules";
 import { listWarehouses } from "@/server/modules/warehouses/service";
 import { OrdersTable } from "./orders-table";
 
@@ -28,7 +28,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
   ]);
   if (page > pageCount) redirect(href(query, { page: pageCount }));
 
-  const statuses = visibleOrders(context).status?.$in ?? ORDER_STATUSES;
+  const statuses = can(context.role, "orders:read-all") ? ORDER_STATUSES : [...FULFILMENT, "CANCELLED" as const];
   const mayCreate = can(context.role, "orders:write-own");
   const filtered = Boolean(query.q || query.status || query.warehouse);
 

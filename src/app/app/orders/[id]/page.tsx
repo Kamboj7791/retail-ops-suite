@@ -25,6 +25,11 @@ const ACTION_LABELS = {
   CANCEL: "Cancelled",
   APPROVE: "Approved",
   REJECT: "Rejected",
+  RESERVE: "Stock reserved",
+  REPORT: "Problem reported",
+  PACK: "Packed",
+  DISPATCH: "Dispatched",
+  DELIVER: "Delivered",
 } as const;
 
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {

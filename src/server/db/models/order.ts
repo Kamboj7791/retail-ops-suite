@@ -1,7 +1,7 @@
 import "server-only";
 import mongoose, { type Model, type Query, Schema, type Types } from "mongoose";
 import type { Address } from "@/lib/customers";
-import { ORDER_ACTIONS, ORDER_STATUSES, type OrderAction, type OrderStatus } from "@/lib/orders";
+import { ORDER_ACTIONS, ORDER_STATUSES, type OrderAction, type OrderStatus, STATUS_LABELS } from "@/lib/orders";
 import { type LineAmounts, MAX_DISCOUNT_BPS, type OrderTotals } from "@/lib/pricing";
 import { tenantScope } from "../tenant-scope";
 import { addressSchema } from "./customer";
@@ -27,13 +27,17 @@ export type OrderCustomer = {
 
 /** One step in the life of an order. */
 export type OrderEvent = {
-  action: "CREATE" | OrderAction;
+  /** RESERVE: stock added later to an order approved before approvals reserved stock. */
+  action: "CREATE" | "RESERVE" | OrderAction;
   from: OrderStatus | null;
   to: OrderStatus;
   userId: Types.ObjectId;
   at: Date;
   reason: string;
 };
+
+export type OrderQuantity = { productId: Types.ObjectId; quantity: number };
+export type Shipment = { carrier: string; reference: string };
 
 export type Order = OrderTotals & {
   companyId: Types.ObjectId;
@@ -50,6 +54,11 @@ export type Order = OrderTotals & {
   discountBps: number;
   notes: string;
   items: OrderItem[];
+  /** Damaged or missing units, as last reported while the order was approved. */
+  problemItems?: OrderQuantity[];
+  /** What the warehouse counted. Equal to the ordered quantities. */
+  packedItems?: OrderQuantity[];
+  shipment?: Shipment;
   timeline: OrderEvent[];
   searchKeys: string[];
   createdAt: Date;
@@ -77,12 +86,20 @@ const itemSchema = new Schema<OrderItem>(
 
 const eventSchema = new Schema<OrderEvent>(
   {
-    action: { type: String, enum: ["CREATE", ...ORDER_ACTIONS], required: true },
+    action: { type: String, enum: ["CREATE", "RESERVE", ...ORDER_ACTIONS], required: true },
     from: { type: String, enum: [...ORDER_STATUSES, null], default: null },
     to: { type: String, enum: ORDER_STATUSES, required: true },
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     at: { type: Date, required: true, default: Date.now },
     reason: { type: String, default: "", trim: true, maxlength: 300 },
+  },
+  { _id: false, strict: "throw" },
+);
+
+const quantitySchema = new Schema<OrderQuantity>(
+  {
+    productId: { type: Schema.Types.ObjectId, ref: "Product", required: true },
+    quantity: { ...amount, min: 1 },
   },
   { _id: false, strict: "throw" },
 );
@@ -116,6 +133,17 @@ const orderSchema = new Schema<Order>(
     discountPaise: amount,
     taxPaise: amount,
     totalPaise: amount,
+    problemItems: { type: [quantitySchema], default: undefined },
+    packedItems: { type: [quantitySchema], default: undefined },
+    shipment: {
+      type: new Schema<Shipment>(
+        {
+          carrier: { type: String, required: true, trim: true, maxlength: 80 },
+          reference: { type: String, default: "", trim: true, maxlength: 80 },
+        },
+        { _id: false, strict: "throw" },
+      ),
+    },
     timeline: { type: [eventSchema], required: true },
     searchKeys: { type: [String], required: true },
   },
@@ -128,9 +156,17 @@ const AGREED = [
   "subtotalPaise", "discountPaise", "taxPaise", "totalPaise",
 ];
 
+/** The only status in which each of these fields may change. */
+const CHANGES_WHILE = new Map<string, OrderStatus>([
+  ...AGREED.map((field) => [field, "DRAFT"] as const),
+  ["problemItems", "APPROVED"],
+  ["packedItems", "APPROVED"],
+  ["shipment", "PACKED"],
+]);
+
 /**
  * A second barrier behind the service. Whatever code runs the update, it can only add to
- * the timeline, and can only change the agreed contents of an order that is still a draft.
+ * the timeline, and can only change each field above in the status where that belongs.
  */
 orderSchema.pre(["updateOne", "updateMany", "findOneAndUpdate"], function (this: Query<unknown, Order>) {
   const update = this.getUpdate();
@@ -139,8 +175,9 @@ orderSchema.pre(["updateOne", "updateMany", "findOneAndUpdate"], function (this:
     for (const path of operator.startsWith("$") ? Object.keys(fields as object) : [operator]) {
       const field = path.split(".")[0]!;
       if (field === "timeline" && operator !== "$push") throw new Error("Order history cannot be changed.");
-      if (AGREED.includes(field) && operator !== "$setOnInsert" && this.getFilter().status !== "DRAFT") {
-        throw new Error(`The ${field} of an order can only change while it is a draft.`);
+      const status = CHANGES_WHILE.get(field);
+      if (status && operator !== "$setOnInsert" && this.getFilter().status !== status) {
+        throw new Error(`The ${field} of an order can only change while it is ${STATUS_LABELS[status].toLowerCase()}.`);
       }
     }
   }

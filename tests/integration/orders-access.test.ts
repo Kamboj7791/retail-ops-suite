@@ -96,8 +96,19 @@ describe("roles", () => {
     }
     const { status, body } = await call(order.GET, { params: { id } });
     expect(status).toBe(200);
-    expect(body.order).toMatchObject({ customer: { name: "Corner Store", shippingAddress: ADDRESS }, actions: [], canEdit: false });
-    expect((await call(orders.GET)).body.orders.map((row: { id: string }) => row.id)).toEqual([id]);
+    expect(body.order).toMatchObject({ customer: { name: "Corner Store", shippingAddress: ADDRESS }, actions: ["REPORT", "PACK"], canEdit: false });
+    const listed = async () => (await call(orders.GET)).body.orders.map((row: { id: string }) => row.id);
+    expect(await listed()).toEqual([id]);
+
+    // The goods may be in a box already, so a cancelled order does not vanish from their list.
+    await act(ours.admin, id, "CANCEL");
+    expect((await call(order.GET, { params: { id } })).body.order).toMatchObject({ status: "CANCELLED", actions: [] });
+    expect(await listed()).toEqual([id]);
+    // One that was cancelled before approval never concerned them.
+    const early = await ours.order();
+    await act(ours.admin, early.id, "CANCEL");
+    expect((await call(order.GET, { params: { id: early.id } })).status).toBe(404);
+    expect(await listed()).toEqual([id]);
   });
 });
 
@@ -114,6 +125,10 @@ describe("company separation", () => {
       ...["withdraw", "approve"].map((name): [string, unknown, Call] => [
         name, action.POST, { params: { id: theirOrder, action: name }, body: { version } },
       ]),
+      ["pack", action.POST, { params: { id: theirOrder, action: "pack" }, body: { version, items: [{ productId: theirs.product, quantity: 2 }] } }],
+      ["dispatch", action.POST, { params: { id: theirOrder, action: "dispatch" }, body: { version, carrier: "Own vehicle" } }],
+      ["deliver", action.POST, { params: { id: theirOrder, action: "deliver" }, body: { version } }],
+      ["report", action.POST, { params: { id: theirOrder, action: "report" }, body: { version, reason: "Not mine", unusable: [{ productId: theirs.product, quantity: 1 }] } }],
       ...["cancel", "reject"].map((name): [string, unknown, Call] => [
         name, action.POST, { params: { id: theirOrder, action: name }, body: { version, reason: "Not mine" } },
       ]),
@@ -173,7 +188,7 @@ describe("validation", () => {
     expect((await send("cancel", {})).body.error.details.fields).toEqual([{ path: "reason", message: "Say why." }]);
     expect((await send("submit", { reason: "Because" })).status).toBe(400);
     expect((await send("submit", { status: "APPROVED" })).status).toBe(400);
-    for (const name of ["pack", "dispatch", "deliver", "delete", "__proto__"]) expect((await send(name, {})).status, name).toBe(404);
+    for (const name of ["reserve", "delete", "__proto__"]) expect((await send(name, {})).status, name).toBe(404);
     expect((await send("submit", {})).status).toBe(200);
     expect(Object.keys(order)).toEqual(expect.arrayContaining(["GET", "PATCH"]));
     expect(order).not.toHaveProperty("DELETE");

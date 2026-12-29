@@ -26,5 +26,10 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
 /** The path of an order that goes well. */
 export const ORDER_PATH = ["DRAFT", "SUBMITTED", "APPROVED", "PACKED", "DISPATCHED", "DELIVERED"] as const;
 
-export const ORDER_ACTIONS = ["SUBMIT", "WITHDRAW", "CANCEL", "APPROVE", "REJECT"] as const;
+export const ORDER_ACTIONS = [
+  "SUBMIT", "WITHDRAW", "CANCEL", "APPROVE", "REJECT", "REPORT", "PACK", "DISPATCH", "DELIVER",
+] as const;
 export type OrderAction = (typeof ORDER_ACTIONS)[number];
+
+/** Units of one product: packed, damaged or missing. */
+export type ProductQuantity = { productId: string; quantity: number };
