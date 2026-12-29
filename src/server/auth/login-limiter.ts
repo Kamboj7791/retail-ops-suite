@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash } from "node:crypto";
+import { countInWindow, counterId as digest } from "@/server/db/count-in-window";
 import { LoginAttemptModel } from "@/server/db/models/login-attempt";
 
 const WINDOW_MS = 15 * 60 * 1000;
@@ -27,7 +27,7 @@ export async function registerLoginAttempt(email: string, ip: string): Promise<b
   // In order, stopping at the first refusal: blocked attempts from one address must
   // not use up the account-wide allowance and lock out the real user.
   for (const { id, limit } of countersFor(email, ip)) {
-    if ((await increment(id)) > limit) return false;
+    if ((await countInWindow(id, WINDOW_MS)) > limit) return false;
   }
   return true;
 }
@@ -42,28 +42,4 @@ export async function clearLoginAttempts(email: string, ip: string): Promise<voi
       { $inc: { count: -1 } },
     ),
   ]);
-}
-
-async function increment(id: string): Promise<number> {
-  const now = new Date();
-  // One atomic step: start a new window if the old one has ended, else add one.
-  // TTL deletion runs only about once a minute, so expiry is checked here too.
-  const expired = { $lte: [{ $ifNull: ["$expiresAt", now] }, now] };
-  const counter = await LoginAttemptModel.findOneAndUpdate(
-    { _id: id },
-    [
-      {
-        $set: {
-          count: { $cond: [expired, 1, { $add: ["$count", 1] }] },
-          expiresAt: { $cond: [expired, new Date(now.getTime() + WINDOW_MS), "$expiresAt"] },
-        },
-      },
-    ],
-    { upsert: true, returnDocument: "after", updatePipeline: true },
-  ).lean();
-  return counter?.count ?? Infinity;
-}
-
-function digest(...parts: string[]): string {
-  return createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { AiUsageModel } from "./ai-usage";
 import { CompanyModel } from "./company";
 import { CustomerModel } from "./customer";
 import { IdempotencyKeyModel } from "./idempotency-key";
@@ -24,4 +25,5 @@ export const ALL_MODELS = [
   IdempotencyKeyModel,
   CustomerModel,
   OrderModel,
+  AiUsageModel,
 ];

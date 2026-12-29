@@ -6,6 +6,12 @@ function namesDatabase(uri: string): boolean {
   return /^mongodb(\+srv)?:\/\/[^/]+\/[^/?]+/.test(uri);
 }
 
+/** An empty line in an .env file means "not set". */
+const optional = <Schema extends z.ZodType>(schema: Schema) =>
+  z.preprocess((value) => (value === "" ? undefined : value), schema.optional());
+
+const modelId = z.string().regex(/^~?[\w.-]+\/[\w.:-]+$/, "must look like provider/model");
+
 const envSchema = z.object({
   MONGODB_URI: z
     .string({ error: "is required" })
@@ -14,6 +20,17 @@ const envSchema = z.object({
   // Read by Auth.js itself; validated here so that a weak or missing value stops startup.
   AUTH_SECRET: z.string({ error: "is required" }).min(32, "must have at least 32 characters"),
   AUTH_URL: z.url("must be a full URL").optional(),
+  // Without a key the assistant is switched off and everything else works.
+  OPENROUTER_API_KEY: optional(z.string().min(20, "is too short")),
+  OPENROUTER_MODEL: optional(modelId),
+  OPENROUTER_FALLBACK_MODELS: z
+    .string()
+    .default("")
+    .transform((list) => list.split(",").map((id) => id.trim()).filter(Boolean))
+    .pipe(z.array(modelId).max(3, "can name at most 3 models")),
+}).refine(({ OPENROUTER_API_KEY, OPENROUTER_MODEL }) => !OPENROUTER_API_KEY || OPENROUTER_MODEL, {
+  path: ["OPENROUTER_MODEL"],
+  message: "is required together with OPENROUTER_API_KEY",
 });
 
 export type Env = z.infer<typeof envSchema>;
