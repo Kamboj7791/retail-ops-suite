@@ -446,11 +446,13 @@ describe("orders approved before stock was reserved", () => {
     for (let round = 0; round < 4; round += 1) {
       const id = await oldApproval(shop.admin, 10);
       const { version } = await storedOrder(shop.admin, id);
-      await settle<unknown>([
-        reconcileReservations(shop.admin),
-        reconcileReservations(shop.admin),
-        act(shop.admin, id, "CANCEL", version),
-      ]);
+      const { number } = await storedOrder(shop.admin, id);
+      // The cancellation may lose. The two runs must both finish, and only one may reserve.
+      const cancel = round % 2 ? act(shop.admin, id, "CANCEL", version).catch(() => null) : null;
+      const runs = await Promise.all([reconcileReservations(shop.admin), reconcileReservations(shop.admin), cancel]);
+      const reserved = runs.slice(0, 2).flatMap((run) => (run && "reserved" in run ? run.reserved : []));
+      expect(reserved.length).toBeLessThanOrEqual(1);
+      if (!cancel) expect(reserved).toEqual([number]);
       await expectStockToAddUp(shop.admin);
       const { status } = await storedOrder(shop.admin, id);
       if (status === "APPROVED") await act(shop.admin, id, "CANCEL");
