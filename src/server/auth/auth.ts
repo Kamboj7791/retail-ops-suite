@@ -3,24 +3,20 @@ import NextAuth, { CredentialsSignin } from "next-auth";
 import type {} from "next-auth/jwt";
 import Credentials from "next-auth/providers/credentials";
 import { authenticate } from "./authenticate";
-
-/** A session ends this long after signing in, however active it is. */
-export const SESSION_SECONDS = 12 * 60 * 60;
+import { SESSION_SECONDS } from "./sessions";
 
 declare module "next-auth" {
   interface User {
-    sessionVersion: number;
+    sessionId: string;
   }
   interface Session {
-    user: { id: string; sessionVersion: number };
-    signedInAt: number;
+    sessionId?: string;
   }
 }
 
 declare module "next-auth/jwt" {
   interface JWT {
-    sessionVersion: number;
-    signedInAt: number;
+    sessionId?: string;
   }
 }
 
@@ -29,8 +25,8 @@ export class RateLimitedSignIn extends CredentialsSignin {
 }
 
 /**
- * The session says who signed in and nothing more. Role and company are left out on
- * purpose: `getContext` reads them from the database on every request.
+ * The cookie carries a session id and nothing more. `getContext` turns it into a user,
+ * role and company by reading the database on every request.
  *
  * Auth.js encrypts the cookie and makes it HttpOnly and SameSite=Lax. On HTTPS it also
  * sets Secure and the `__Secure-` name prefix.
@@ -44,21 +40,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       async authorize(credentials, request) {
         const result = await authenticate(credentials, clientIp(request.headers));
         if (result.outcome === "rate-limited") throw new RateLimitedSignIn();
-        return result.outcome === "success" ? result.user : null;
+        return result.outcome === "success" ? { sessionId: result.sessionId } : null;
       },
     }),
   ],
   callbacks: {
     jwt({ token, user }) {
-      if (!user) return token;
-      return { sub: user.id, sessionVersion: user.sessionVersion, signedInAt: Date.now() };
+      return user ? { sessionId: user.sessionId } : token;
     },
     session({ session, token }) {
-      return {
-        expires: session.expires,
-        user: { id: token.sub ?? "", sessionVersion: token.sessionVersion },
-        signedInAt: token.signedInAt,
-      };
+      return { expires: session.expires, sessionId: token.sessionId };
     },
   },
   logger: {

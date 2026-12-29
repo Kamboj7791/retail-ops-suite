@@ -3,13 +3,14 @@ import { NavLink } from "@/components/suite/nav-link";
 import styles from "@/components/suite/shell.module.scss";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/server/auth/auth";
-import { requirePageContext } from "@/server/auth/context";
+import { requirePageContext, revokeCurrentSession } from "@/server/auth/context";
 import { can } from "@/server/auth/permissions";
 import { getOwnCompany } from "@/server/modules/companies/service";
 import { ROLE_LABELS } from "@/lib/roles";
 
 async function signOutAction() {
   "use server";
+  await revokeCurrentSession();
   await signOut({ redirectTo: "/login" });
 }
 

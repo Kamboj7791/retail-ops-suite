@@ -1,13 +1,13 @@
 import "server-only";
-import { Types } from "mongoose";
+import type { Types } from "mongoose";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { connectToDatabase } from "@/server/db/connection";
 import type { TenantContext } from "@/server/db/tenant-scope";
 import { AppError } from "@/server/errors/app-error";
-import { auth, SESSION_SECONDS } from "./auth";
+import { auth } from "./auth";
 import { findUserById } from "./identity";
 import type { Role } from "./permissions";
+import { endSession, findSession } from "./sessions";
 
 /** Who is asking. Every service takes one, and only this file creates them. */
 export type RequestContext = TenantContext & {
@@ -17,17 +17,16 @@ export type RequestContext = TenantContext & {
 };
 
 /**
- * Loads the current user from the database, so a deactivated user loses access and a
- * changed role applies on the very next request. Cached for one page render only.
+ * Loads the session and its user from the database, so signing out, deactivation and
+ * role changes all apply on the very next request. Cached for one page render only.
  */
 export const getContext = cache(async (): Promise<RequestContext | null> => {
-  const session = await auth();
-  if (!session || !Types.ObjectId.isValid(session.user.id)) return null;
-  if (!(Date.now() - session.signedInAt < SESSION_SECONDS * 1000)) return null;
+  const sessionId = (await auth())?.sessionId;
+  const session = sessionId ? await findSession(sessionId) : null;
+  if (!session) return null;
 
-  await connectToDatabase();
-  const user = await findUserById(new Types.ObjectId(session.user.id));
-  if (!user?.active || user.sessionVersion !== session.user.sessionVersion) return null;
+  const user = await findUserById(session.userId);
+  if (!user?.active || user.sessionVersion !== session.sessionVersion) return null;
 
   return { userId: user._id, companyId: user.companyId, name: user.name, role: user.role };
 });
@@ -42,4 +41,13 @@ export async function requireContext(): Promise<RequestContext> {
 /** For pages: goes to the sign-in page. */
 export async function requirePageContext(): Promise<RequestContext> {
   return (await getContext()) ?? redirect("/login");
+}
+
+/**
+ * Ends the current session on the server. Call it before clearing the cookie: if it
+ * throws, the user must stay visibly signed in rather than wrongly believe otherwise.
+ */
+export async function revokeCurrentSession(): Promise<void> {
+  const sessionId = (await auth())?.sessionId;
+  if (sessionId) await endSession(sessionId);
 }

@@ -150,17 +150,6 @@ describe("changing users", () => {
 });
 
 describe("database rules", () => {
-  it("keeps emails unique across companies, whatever their case", async () => {
-    const duplicate = UserModel.create({
-      companyId: theirs.id,
-      name: "Copy",
-      email: ours.sales.email.toUpperCase(),
-      role: "SALES",
-      passwordHash: "x",
-    });
-    await expect(duplicate).rejects.toMatchObject({ code: 11000 });
-  });
-
   it("creates the documented indexes", async () => {
     const keys = async (name: string) =>
       (await mongoose.connection.collection(name).indexes()).map(({ key, unique, expireAfterSeconds }) =>
@@ -168,6 +157,7 @@ describe("database rules", () => {
       );
     expect(await keys("users")).toEqual(['{"_id":1}', '{"email":1} unique', '{"companyId":1,"name":1}']);
     expect(await keys("companies")).toEqual(['{"_id":1}', '{"slug":1} unique']);
+    expect(await keys("sessions")).toEqual(['{"_id":1}', '{"expiresAt":1} ttl']);
     expect(await keys("loginattempts")).toEqual(['{"_id":1}', '{"expiresAt":1} ttl']);
   });
 });

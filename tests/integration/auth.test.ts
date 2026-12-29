@@ -1,12 +1,15 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { encode } from "next-auth/jwt";
+import { NextRequest } from "next/server";
+import { GET as authGet, POST as authPost } from "@/app/api/auth/[...nextauth]/route";
 import { GET as getMe } from "@/app/api/v1/me/route";
-import { SESSION_SECONDS } from "@/server/auth/auth";
 import { authenticate } from "@/server/auth/authenticate";
 import { registerLoginAttempt } from "@/server/auth/login-limiter";
+import { revokeCurrentSession } from "@/server/auth/context";
 import { ensureIndexes } from "@/server/db/ensure-indexes";
 import { CompanyModel } from "@/server/db/models/company";
 import { LoginAttemptModel } from "@/server/db/models/login-attempt";
+import { SessionModel } from "@/server/db/models/session";
 import { UserModel } from "@/server/db/models/user";
 import { scoped } from "@/server/db/tenant-scope";
 import { createCompany, PASSWORD } from "../support/companies";
@@ -23,6 +26,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await LoginAttemptModel.deleteMany({});
+  await SessionModel.deleteMany({});
   await CompanyModel.deleteMany({});
   await UserModel.collection.deleteMany({});
   company = await createCompany("acme");
@@ -145,17 +149,11 @@ describe("existing sessions", () => {
     expect((await me()).status).toBe(401);
   });
 
-  it("end 12 hours after signing in", async () => {
-    const token = (hoursAgo: number) =>
-      encode({
-        secret: process.env.AUTH_SECRET!,
-        salt: "authjs.session-token",
-        maxAge: SESSION_SECONDS,
-        token: { sub: company.sales.userId.toString(), sessionVersion: 0, signedInAt: Date.now() - hoursAgo * 3_600_000 },
-      });
-    actAs(`authjs.session-token=${await token(11.9)}`);
-    expect((await me()).status).toBe(200);
-    actAs(`authjs.session-token=${await token(12.1)}`);
+  it("last 12 hours, even if the database has not yet removed the record", async () => {
+    const session = await SessionModel.findOne().lean();
+    expect(session!.expiresAt.getTime() - Date.now()).toBeGreaterThan(11.9 * 3_600_000);
+    expect(session!.expiresAt.getTime() - Date.now()).toBeLessThanOrEqual(12 * 3_600_000);
+    await SessionModel.updateOne({ _id: session!._id }, { expiresAt: new Date(Date.now() - 1) });
     expect((await me()).status).toBe(401);
   });
 
@@ -164,12 +162,87 @@ describe("existing sessions", () => {
     const forged = await encode({
       secret: "another-secret-that-is-long-enough-too",
       salt: "authjs.session-token",
-      token: { sub: company.admin.userId.toString(), sessionVersion: 0, signedInAt: Date.now() },
+      token: { sessionId: (await SessionModel.findOne().lean())!._id },
     });
     for (const bad of [undefined, `${cookie}x`, `authjs.session-token=${forged}`, "authjs.session-token=junk"]) {
       actAs(bad);
       expect((await me()).status).toBe(401);
     }
     log.mockRestore();
+  });
+});
+
+describe("signing out", () => {
+  let cookie: string | undefined;
+
+  beforeEach(async () => {
+    ({ cookie } = await signIn(company.sales.email, PASSWORD));
+    actAs(cookie);
+    expect((await me()).status).toBe(200);
+  });
+
+  it("makes a copy of the cookie useless", async () => {
+    const copy = `${cookie}`;
+    await revokeCurrentSession();
+    actAs(copy);
+    expect((await me()).status).toBe(401);
+    expect(await SessionModel.countDocuments()).toBe(0);
+  });
+
+  it("also covers a cookie that Auth.js had re-issued earlier", async () => {
+    const response = await authGet(
+      new NextRequest("http://localhost:3000/api/auth/session", { headers: { cookie: cookie! } }),
+    );
+    const reissued = response.headers.getSetCookie().find((value) => value.startsWith("authjs.session-token="));
+    const renewed = reissued!.slice(0, reissued!.indexOf(";"));
+    expect(renewed).not.toBe(cookie);
+    actAs(renewed);
+    expect((await me()).status).toBe(200);
+
+    actAs(cookie);
+    await revokeCurrentSession();
+    actAs(renewed);
+    expect((await me()).status).toBe(401);
+  });
+
+  it("does not sign the user out elsewhere, and a new sign-in works", async () => {
+    const elsewhere = (await signIn(company.sales.email, PASSWORD)).cookie;
+    await revokeCurrentSession();
+    actAs(elsewhere);
+    expect((await me()).status).toBe(200);
+    actAs(cookie);
+    expect((await me()).status).toBe(401);
+    actAs((await signIn(company.sales.email, PASSWORD)).cookie);
+    expect((await me()).status).toBe(200);
+  });
+
+  it("reports a failure instead of pretending the session ended", async () => {
+    vi.spyOn(SessionModel, "deleteOne").mockRejectedValueOnce(new Error("database lost"));
+    await expect(revokeCurrentSession()).rejects.toThrow("database lost");
+    expect((await me()).status).toBe(200);
+  });
+
+  it("is harmless without a session, or twice", async () => {
+    await revokeCurrentSession();
+    await expect(revokeCurrentSession()).resolves.toBeUndefined();
+    actAs(undefined);
+    await expect(revokeCurrentSession()).resolves.toBeUndefined();
+  });
+
+  it("is not possible through the Auth.js endpoint, which hides failures", async () => {
+    const url = "http://localhost:3000/api/auth/signout";
+    expect((await authGet(new NextRequest(url))).status).toBe(404);
+    expect((await authPost(new NextRequest(url, { method: "POST" }))).status).toBe(404);
+  });
+});
+
+describe("a session needs its record", () => {
+  it("so a cookie made with the real secret but no sign-in is refused", async () => {
+    const cookieFor = async (token: object) =>
+      `authjs.session-token=${await encode({ secret: process.env.AUTH_SECRET!, salt: "authjs.session-token", token })}`;
+    for (const token of [{ sessionId: "made-up" }, { sub: company.admin.userId.toString() }, {}]) {
+      actAs(await cookieFor(token));
+      expect((await me()).status).toBe(401);
+    }
   });
 });
