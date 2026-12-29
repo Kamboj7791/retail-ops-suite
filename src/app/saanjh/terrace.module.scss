@@ -6,7 +6,8 @@
   background: linear-gradient(var(--sky-top), var(--sky-middle) 48%, var(--sky-low) 82%);
 }
 
-.day {
+// :where() has no weight, so a page can override any of these on the same element.
+:where(.day) {
   --sky-top: #58a9b8;
   --sky-middle: #b9dccb;
   --sky-low: #ffe2a6;
@@ -21,7 +22,7 @@
   --light: 0;
 }
 
-.dusk {
+:where(.dusk) {
   --sky-top: #5d3b74;
   --sky-middle: #d0637a;
   --sky-low: #ffb27d;
@@ -36,7 +37,7 @@
   --light: 0.62;
 }
 
-.night {
+:where(.night) {
   --sky-top: #190d2c;
   --sky-middle: #34194c;
   --sky-low: #6a3264;
