@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { withTransaction } from "@/server/db/transaction";
 import { AppError } from "@/server/errors/app-error";
 import { normalizeError } from "@/server/errors/normalize-error";
@@ -85,22 +85,28 @@ describe("withTransaction on a real replica set", () => {
     expect(await units("a")).toBe(0);
   });
 
-  it("stops retrying once the deadline has passed", async () => {
+  it("keeps retrying conflicts until the deadline, then stops with a clear error", async () => {
+    // A controlled clock: real time would make this depend on machine speed.
+    let now = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
     let attempts = 0;
+
     const work = withTransaction(
       async (session) => {
         attempts += 1;
         await counters().findOne({ _id: "a" }, { session });
-        await new Promise((resolve) => setTimeout(resolve, 100));
         // Always conflicts: another writer commits after our snapshot was taken.
         await counters().updateOne({ _id: "a" }, { $inc: { units: 1 } });
-        await counters().updateOne({ _id: "a" }, { $inc: { units: 1 } }, { session });
+        if (attempts === 3) now = 1_001;
+        await counters().updateOne({ _id: "a" }, { $inc: { units: 100 } }, { session });
       },
-      { deadlineMs: 250 },
+      { deadlineMs: 1_000 },
     );
+
     await expect(work).rejects.toMatchObject({ code: "SERVICE_UNAVAILABLE" });
-    expect(attempts).toBeGreaterThan(1);
-    expect(attempts).toBeLessThan(6);
+    clock.mockRestore();
+    expect(attempts).toBe(3);
+    expect(await units("a")).toBe(4);
   });
 });
 
