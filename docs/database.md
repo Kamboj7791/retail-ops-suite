@@ -1,8 +1,5 @@
 # Database
 
-This is the agreed design. Collections are added in the pull request that first uses
-them. All collections below exist today except `aiUsageLogs`.
-
 ```mermaid
 erDiagram
   COMPANY ||--o{ USER : employs
@@ -49,8 +46,6 @@ erDiagram
 
 ## Indexes
 
-Rows marked *(planned)* belong to collections or features that do not exist yet.
-
 | Collection | Index | Serves |
 |---|---|---|
 | companies | `slug` unique | Seed script |
@@ -65,6 +60,7 @@ Rows marked *(planned)* belong to collections or features that do not exist yet.
 | stockmovements | `companyId, createdAt, _id` | History |
 | stockmovements | `companyId, productId, createdAt, _id` | Product history |
 | stockmovements | `companyId, warehouseId, createdAt, _id` | Warehouse history |
+| stockmovements | `companyId, type, createdAt, _id` | History of one type; dispatches for the run-out forecast |
 | stockmovements | `companyId, orderId, type, productId, warehouseId` unique, partial | Blocks duplicate order movements; finds an order's reservation |
 | customers | `companyId, code` unique | Lookup |
 | customers | `companyId, status, name, _id` | Default list |
@@ -73,9 +69,10 @@ Rows marked *(planned)* belong to collections or features that do not exist yet.
 | orders | `companyId, createdAt, _id` | Order list |
 | orders | `companyId, status, createdAt, _id` | Orders in one status |
 | orders | `companyId, status, totalPaise, _id` | One status by value, such as "pending above 50,000" |
+| orders | `companyId, totalPaise, _id` | Orders by value, in any status |
 | orders | `companyId, customerId, createdAt, _id` | Orders of one customer |
 | orders | `companyId, searchKeys` | Prefix search on number and customer |
-| aiUsageLogs | `companyId, userId, createdAt` | Usage, rate limit *(planned)* |
+| aiusagelogs | `companyId, createdAt` | A company's assistant usage |
 | idempotencykeys | `companyId, userId, key` unique | Replay |
 | idempotencykeys | `createdAt`, TTL 24 hours | Clean-up |
 
@@ -84,7 +81,8 @@ Some indexes cannot start with `companyId`:
 - `users.email` is unique across companies, because login happens before the company
   is known.
 - Sessions are looked up by id, which is how the user and company become known.
-- Login attempts are keyed by account and IP address, for the same reason.
+- Login attempts are keyed by account and IP address, for the same reason. The same collection
+  counts each user's questions to the assistant.
 - Expiry (TTL) indexes must have exactly one field.
 
 ## Company separation
