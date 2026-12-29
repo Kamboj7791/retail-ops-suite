@@ -51,6 +51,24 @@ Services throw `AppError(code, message)`. `apiHandler` turns every failure into:
 Unexpected errors return a generic message. The full error goes to the server log
 under the same `requestId`.
 
+## Inventory API
+
+| Request | Purpose | Roles |
+|---|---|---|
+| `GET /api/v1/products` | Search, filter, sort, page | All |
+| `POST /api/v1/products` | Create | Admin |
+| `GET /api/v1/products/:id` | One product with stock per warehouse | All |
+| `PATCH /api/v1/products/:id` | Edit, archive, restore | Admin |
+| `GET /api/v1/warehouses` | List with totals | All |
+| `POST /api/v1/warehouses` | Create | Admin |
+| `PATCH /api/v1/warehouses/:id` | Edit, activate, deactivate | Admin |
+| `POST /api/v1/stock-adjustments` | Change stock; needs an `Idempotency-Key` header | Admin, Warehouse |
+| `GET /api/v1/stock-movements` | History | All |
+| `GET /api/v1/inventory/overview` | Overview figures | All |
+
+Pages keep their filters in the address, so a filtered list can be shared and the back
+button works. A wrong filter in a page address is ignored; in the API it is an error.
+
 ## Authentication
 
 - Auth.js credentials sign-in. Passwords are hashed with scrypt (32 MB, random salt).
@@ -104,8 +122,8 @@ Only hashes of emails and addresses are stored.
 | Pack, dispatch, mark delivered | ✓ | | ✓ |
 | View revenue | ✓ | ✓ | |
 
-Permissions for products, stock, customers and orders are defined and tested, and take
-effect when those modules are built.
+Permissions for customers and orders are defined and tested, and take effect when those
+modules are built.
 
 Admins cannot change their own role or access, and two admins cannot remove each other at
 the same moment, so a company always keeps an admin.
