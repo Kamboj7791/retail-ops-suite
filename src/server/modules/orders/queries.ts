@@ -1,6 +1,6 @@
 import "server-only";
 import { Types } from "mongoose";
-import { PAGE_SIZE } from "@/lib/inventory";
+import { PAGE_SIZE, SYSTEM_NAME } from "@/lib/inventory";
 import type { OrderAction, OrderStatus, ProductQuantity } from "@/lib/orders";
 import type { OrderTotals } from "@/lib/pricing";
 import type { RequestContext } from "@/server/auth/context";
@@ -83,7 +83,16 @@ export type OrderDetail = OrderTotals & {
   discountBps: number;
   notes: string;
   items: (Omit<Order["items"][number], "productId"> & { productId: string; available: number })[];
-  timeline: { action: Order["timeline"][number]["action"]; from: OrderStatus | null; to: OrderStatus; user: string; at: string; reason: string }[];
+  timeline: {
+    action: Order["timeline"][number]["action"];
+    from: OrderStatus | null;
+    to: OrderStatus;
+    user: string;
+    /** Set when the system reserved stock later: who had approved the order. */
+    approvedBy: string | null;
+    at: string;
+    reason: string;
+  }[];
   /** Whether stock is reserved for this order right now. */
   holdsStock: boolean;
   problem: ProductQuantity[] | null;
@@ -96,14 +105,15 @@ export type OrderDetail = OrderTotals & {
 
 export async function getOrder(context: RequestContext, id: string): Promise<OrderDetail> {
   const order = await findVisible(context, id);
-  const userIds = [order.createdBy, ...order.timeline.map(({ userId }) => userId)];
+  const userIds = [order.createdBy, ...order.timeline.flatMap(({ userId, approvedBy }) => userId ?? approvedBy ?? [])];
   const [users, warehouse, stock, holdsStock] = await Promise.all([
     UserModel.find(scoped(context, { _id: { $in: userIds } }), "name").lean(),
     WarehouseModel.findOne(scoped(context, { _id: order.warehouseId }), "code name").lean(),
     availableIn(context, order.warehouseId, order.items.map(({ productId }) => productId)),
     HOLDS_STOCK.includes(order.status) && hasReservation(context, order._id),
   ]);
-  const nameOf = (userId: Types.ObjectId) => users.find(({ _id }) => _id.equals(userId))?.name ?? "Former user";
+  const nameOf = (userId: Types.ObjectId | null) =>
+    userId === null ? SYSTEM_NAME : users.find(({ _id }) => _id.equals(userId))?.name ?? "Former user";
 
   return {
     id: order._id.toString(),
@@ -124,8 +134,8 @@ export async function getOrder(context: RequestContext, id: string): Promise<Ord
     discountPaise: order.discountPaise,
     taxPaise: order.taxPaise,
     totalPaise: order.totalPaise,
-    timeline: order.timeline.map(({ action, from, to, userId, at, reason }) => ({
-      action, from, to, reason, user: nameOf(userId), at: at.toISOString(),
+    timeline: order.timeline.map(({ action, from, to, userId, approvedBy, at, reason }) => ({
+      action, from, to, reason, user: nameOf(userId), approvedBy: approvedBy ? nameOf(approvedBy) : null, at: at.toISOString(),
     })),
     holdsStock,
     problem: hasProblem(order)

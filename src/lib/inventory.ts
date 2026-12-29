@@ -39,3 +39,6 @@ export function stockStatus(available: number, reorderLevel: number): StockStatu
 }
 
 export const PAGE_SIZE = 25;
+
+/** Shown in histories where no person made the change. */
+export const SYSTEM_NAME = "System";

@@ -17,7 +17,8 @@ import { AppError } from "@/server/errors/app-error";
  * Dispatch:                       reserved - quantity   (the goods leave the building)
  */
 
-type Actor = TenantContext & { userId: Types.ObjectId };
+/** Who makes the change. The system has no user id, and names who approved the order instead. */
+type Actor = TenantContext & { userId: Types.ObjectId | null; approvedBy?: Types.ObjectId };
 type StockOrder = Pick<Order, "number" | "warehouseId" | "items"> & { _id: Types.ObjectId };
 type Balance = { available: number; reserved: number };
 /** One entry in the stock history. */
@@ -143,6 +144,7 @@ async function applySteps(
       ...scoped(actor, { productId, warehouseId, orderId }),
       orderNumber,
       userId: actor.userId,
+      ...(actor.approvedBy && { approvedBy: actor.approvedBy }),
       type,
       previousQuantity: before.available,
       quantityChange: available,

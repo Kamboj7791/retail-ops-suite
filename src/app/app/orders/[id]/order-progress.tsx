@@ -1,5 +1,5 @@
 import { formatDateTime } from "@/lib/format";
-import { ORDER_PATH, type OrderStatus, STATUS_LABELS } from "@/lib/orders";
+import { ORDER_PATH, type OrderStatus, reachedAt, STATUS_LABELS } from "@/lib/orders";
 import type { OrderDetail } from "@/server/modules/orders/queries";
 import styles from "./order-progress.module.scss";
 
@@ -20,8 +20,7 @@ export function OrderProgress({ status, timeline }: Pick<OrderDetail, "status" |
 }
 
 function stepsOf(status: OrderStatus, timeline: OrderDetail["timeline"]): Step[] {
-  // The latest time counts: an order can be withdrawn and submitted again.
-  const at = (reached: OrderStatus) => timeline.findLast(({ to }) => to === reached)?.at;
+  const at = (reached: OrderStatus) => reachedAt(timeline, reached);
   const position = (ORDER_PATH as readonly OrderStatus[]).indexOf(status);
   if (position >= 0) {
     return ORDER_PATH.map((step, index) => ({

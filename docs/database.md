@@ -195,8 +195,10 @@ other's locks, so orders that share products in a different order cannot deadloc
 **Older approved orders.** Orders approved before reservations existed have no `RESERVE`
 movement. That is how they are recognised; nothing assumes they hold stock.
 `npm run db:reconcile` reserves for them with the same function as an approval, one order per
-transaction. It adds a history entry in the name of the person who approved the order, with a
-reason that says what happened, and leaves prices and earlier history alone.
+transaction. The new entries in the order and stock histories are made by the system
+(`userId: null`), carry the time of the reservation and the reason "Legacy stock reservation",
+and refer to the person who approved the order in `approvedBy`. Both models refuse an entry
+without a user anywhere else. The approval, prices and earlier movements stay as they are.
 
 **Retries.** `withTransaction` relies on the driver to retry transient errors and
 unknown commit results. The driver would keep trying for 120 seconds, so the helper

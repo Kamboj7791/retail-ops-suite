@@ -212,6 +212,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 <td>
                   <span className={table.main}>{ACTION_LABELS[event.action]}</span>
                   {event.reason ? <span className={table.sub}>{event.reason}</span> : null}
+                  {event.approvedBy ? <span className={table.sub}>Originally approved by {event.approvedBy}</span> : null}
                   <span className={table.narrow}>{event.user}</span>
                 </td>
                 <td className={`${table.wide} ${table.quiet}`}>

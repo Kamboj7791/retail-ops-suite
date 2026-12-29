@@ -69,7 +69,8 @@ npm run db:reconcile
 
 It reserves stock for each of them, oldest first, whole orders only, and lists the ones there
 is not enough stock for. Those stay as they are: restock and run it again, or cancel them.
-Running it twice does no harm.
+Running it twice does no harm. The history shows these reservations as made by the system, at
+the time you ran it, and names who had approved the order.
 
 ### Commands
 

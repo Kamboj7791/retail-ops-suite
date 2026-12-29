@@ -33,3 +33,10 @@ export type OrderAction = (typeof ORDER_ACTIONS)[number];
 
 /** Units of one product: packed, damaged or missing. */
 export type ProductQuantity = { productId: string; quantity: number };
+
+/**
+ * When an order last entered a status: it can be withdrawn and submitted again. Entries that
+ * leave the status as it was, such as a report or a late reservation, do not count.
+ */
+export const reachedAt = (timeline: { from: OrderStatus | null; to: OrderStatus; at: string }[], status: OrderStatus) =>
+  timeline.findLast(({ from, to }) => to === status && from !== to)?.at;

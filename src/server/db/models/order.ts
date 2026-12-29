@@ -31,7 +31,10 @@ export type OrderEvent = {
   action: "CREATE" | "RESERVE" | OrderAction;
   from: OrderStatus | null;
   to: OrderStatus;
-  userId: Types.ObjectId;
+  /** Null when the system did it, which only happens for RESERVE. */
+  userId: Types.ObjectId | null;
+  /** Only on RESERVE: who approved the order earlier. They did not make this change. */
+  approvedBy?: Types.ObjectId;
   at: Date;
   reason: string;
 };
@@ -89,12 +92,20 @@ const eventSchema = new Schema<OrderEvent>(
     action: { type: String, enum: ["CREATE", "RESERVE", ...ORDER_ACTIONS], required: true },
     from: { type: String, enum: [...ORDER_STATUSES, null], default: null },
     to: { type: String, enum: ORDER_STATUSES, required: true },
-    userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    userId: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    approvedBy: { type: Schema.Types.ObjectId, ref: "User" },
     at: { type: Date, required: true, default: Date.now },
     reason: { type: String, default: "", trim: true, maxlength: 300 },
   },
   { _id: false, strict: "throw" },
 );
+
+eventSchema.pre("validate", function () {
+  const bySystem = this.userId === null;
+  if (bySystem !== Boolean(this.approvedBy) || bySystem !== (this.action === "RESERVE")) {
+    this.invalidate("userId", "A user is required, except for a late reservation, which names the approver.");
+  }
+});
 
 const quantitySchema = new Schema<OrderQuantity>(
   {

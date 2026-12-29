@@ -1,6 +1,6 @@
 import "server-only";
 import { Types } from "mongoose";
-import { type MovementType, PAGE_SIZE } from "@/lib/inventory";
+import { type MovementType, PAGE_SIZE, SYSTEM_NAME } from "@/lib/inventory";
 import type { RequestContext } from "@/server/auth/context";
 import { authorize } from "@/server/auth/permissions";
 import { ProductModel } from "@/server/db/models/product";
@@ -18,6 +18,8 @@ export type MovementSummary = {
   product: { id: string; name: string; sku: string };
   warehouse: { id: string; code: string };
   user: string;
+  /** Set when the system reserved stock later: who had approved the order. */
+  approvedBy: string | null;
   previousQuantity: number;
   quantityChange: number;
   newQuantity: number;
@@ -56,10 +58,12 @@ export async function listMovements(
   const [products, warehouses, users] = await Promise.all([
     ProductModel.find(scoped(context, { _id: { $in: page.map((row) => row.productId) } }), "name sku").lean(),
     WarehouseModel.find(scoped(context, { _id: { $in: page.map((row) => row.warehouseId) } }), "code").lean(),
-    UserModel.find(scoped(context, { _id: { $in: page.map((row) => row.userId) } }), "name").lean(),
+    UserModel.find(scoped(context, { _id: { $in: page.flatMap((row) => row.userId ?? row.approvedBy ?? []) } }), "name").lean(),
   ]);
   const byId = <Row extends { _id: Types.ObjectId }>(list: Row[]) => new Map(list.map((row) => [String(row._id), row]));
   const [productById, warehouseById, userById] = [byId(products), byId(warehouses), byId(users)];
+
+  const nameOf = (userId: Types.ObjectId) => userById.get(String(userId))?.name ?? "Former user";
 
   const last = page.at(-1);
   return {
@@ -71,7 +75,8 @@ export async function listMovements(
         type: row.type,
         product: { id: String(row.productId), name: product?.name ?? "Unknown product", sku: product?.sku ?? "" },
         warehouse: { id: String(row.warehouseId), code: warehouseById.get(String(row.warehouseId))?.code ?? "" },
-        user: userById.get(String(row.userId))?.name ?? "Former user",
+        user: row.userId ? nameOf(row.userId) : SYSTEM_NAME,
+        approvedBy: row.approvedBy ? nameOf(row.approvedBy) : null,
         previousQuantity: row.previousQuantity,
         quantityChange: row.quantityChange,
         newQuantity: row.newQuantity,

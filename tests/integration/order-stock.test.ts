@@ -1,12 +1,13 @@
 import mongoose, { Types } from "mongoose";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { OrderAction } from "@/lib/orders";
+import { type OrderAction, reachedAt } from "@/lib/orders";
 import type { RequestContext } from "@/server/auth/context";
 import { ensureIndexes } from "@/server/db/ensure-indexes";
 import { IdempotencyKeyModel } from "@/server/db/models/idempotency-key";
 import { InventoryModel } from "@/server/db/models/inventory";
 import { OrderModel } from "@/server/db/models/order";
 import { StockMovementModel } from "@/server/db/models/stock-movement";
+import { UserModel } from "@/server/db/models/user";
 import { scoped } from "@/server/db/tenant-scope";
 import { listMovements } from "@/server/modules/inventory/movements";
 import { getOrder, listOrders } from "@/server/modules/orders/queries";
@@ -384,9 +385,9 @@ describe("a failure in the middle", () => {
 
 describe("orders approved before stock was reserved", () => {
   /** The state PR 4 left behind: approved in the history, with no trace in stock. */
-  async function oldApproval(user: RequestContext, quantity: number, product = shop.product) {
+  async function oldApproval(user: RequestContext, quantity: number, product = shop.product, at = new Date()) {
     const id = await submitted([{ productId: product, quantity }]);
-    const step = { action: "APPROVE", from: "SUBMITTED", to: "APPROVED", userId: user.userId, at: new Date(), reason: "" };
+    const step = { action: "APPROVE", from: "SUBMITTED", to: "APPROVED", userId: user.userId, at, reason: "" };
     await OrderModel.collection.updateOne(
       { _id: new Types.ObjectId(id) },
       { $set: { status: "APPROVED" }, $inc: { version: 1 }, $push: { timeline: step } } as object,
@@ -440,6 +441,65 @@ describe("orders approved before stock was reserved", () => {
     expect((await reconcileReservations(shop.admin)).reserved).toEqual([before[1]!.number]);
     await advance(shop.staff, first, "PACK", "DISPATCH");
     expect(await stockOf()).toEqual([0, 70]);
+  });
+
+  it("are reserved by the system, now, and only refer to the person who approved", async () => {
+    const approvedAt = new Date("2026-01-05T10:00:00Z");
+    const id = await oldApproval(shop.admin, 10, shop.product, approvedAt);
+    const [approval, movements] = [(await storedOrder(shop.admin, id)).timeline.at(-1), await movementsOf(shop.admin)];
+    expect(approval).toMatchObject({ action: "APPROVE", userId: shop.admin.userId, at: approvedAt });
+
+    const start = Date.now();
+    await reconcileReservations(shop.admin);
+    await reconcileReservations(shop.admin);
+
+    const { timeline } = await storedOrder(shop.admin, id);
+    expect(timeline.at(-2)).toEqual(approval);
+    const reason = expect.stringContaining("Legacy stock reservation");
+    const bySystem = { userId: null, approvedBy: shop.admin.userId, reason };
+    expect(timeline.at(-1)).toMatchObject({ action: "RESERVE", ...bySystem });
+    expect(timeline.at(-1)!.at.getTime()).toBeGreaterThanOrEqual(start);
+
+    const known = new Set(movements.map(({ _id }) => String(_id)));
+    const after = await movementsOf(shop.admin);
+    expect(after.filter(({ _id }) => known.has(String(_id)))).toEqual(movements);
+    const added = after.filter(({ _id }) => !known.has(String(_id)));
+    expect(added).toMatchObject([{ type: "RESERVE", ...bySystem }]);
+    expect(added[0]!.createdAt.getTime()).toBeGreaterThanOrEqual(start);
+
+    const { name } = await UserModel.findOne(scoped(shop.admin, { _id: shop.admin.userId })).orFail().lean();
+    const shown = (await getOrder(shop.staff, id)).timeline;
+    expect(shown.at(-2)).toMatchObject({ user: name, approvedBy: null, at: approvedAt.toISOString() });
+    expect(shown.at(-1)).toMatchObject({ user: "System", approvedBy: name });
+    expect(reachedAt(shown, "APPROVED")).toBe(approvedAt.toISOString());
+    const { movements: listed } = await listMovements(shop.staff, { type: "RESERVE" });
+    expect(listed).toMatchObject([{ user: "System", approvedBy: name }]);
+  });
+
+  it("are the only thing the system can put in either history", async () => {
+    const id = await jars(5);
+    const push = (step: object) =>
+      OrderModel.updateOne(
+        scoped(shop.admin, { _id: new Types.ObjectId(id) }),
+        { $push: { timeline: { from: "SUBMITTED", to: "SUBMITTED", at: new Date(), ...step } } } as object,
+        { runValidators: true },
+      );
+    const { userId } = shop.admin;
+    await expect(push({ action: "APPROVE", userId: null })).rejects.toThrow("A user is required");
+    await expect(push({ action: "APPROVE" })).rejects.toThrow("A user is required");
+    await expect(push({ action: "RESERVE", userId, approvedBy: userId })).rejects.toThrow("A user is required");
+    await expect(push({ action: "RESERVE", userId: null })).rejects.toThrow("A user is required");
+
+    const move = (fields: object) =>
+      StockMovementModel.create({
+        ...scoped(shop.admin), productId: shop.product, warehouseId: shop.warehouse, reason: "Test",
+        previousQuantity: 1, quantityChange: 0, newQuantity: 1, ...fields,
+      });
+    const orderId = new Types.ObjectId();
+    await expect(move({ type: "RECEIPT" })).rejects.toThrow("A user is required");
+    await expect(move({ type: "RESERVE", orderId })).rejects.toThrow("A user is required");
+    await expect(move({ type: "DISPATCH", orderId, approvedBy: userId })).rejects.toThrow("A user is required");
+    await expect(move({ type: "RESERVE", orderId, userId, approvedBy: userId })).rejects.toThrow("A user is required");
   });
 
   it("are reserved once when two runs and a cancellation meet", async () => {

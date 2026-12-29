@@ -9,7 +9,10 @@ export type StockMovement = {
   companyId: Types.ObjectId;
   productId: Types.ObjectId;
   warehouseId: Types.ObjectId;
-  userId: Types.ObjectId;
+  /** Null when the system did it: stock reserved later for an order that was already approved. */
+  userId: Types.ObjectId | null;
+  /** Only when the system did it: who approved the order earlier. */
+  approvedBy?: Types.ObjectId;
   type: MovementType;
   /** Available units before the change, the change, and after it. */
   previousQuantity: number;
@@ -30,7 +33,8 @@ const stockMovementSchema = new Schema<StockMovement>(
   {
     productId: { type: Schema.Types.ObjectId, ref: "Product", required: true },
     warehouseId: { type: Schema.Types.ObjectId, ref: "Warehouse", required: true },
-    userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    userId: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    approvedBy: { type: Schema.Types.ObjectId, ref: "User" },
     type: { type: String, enum: MOVEMENT_TYPES, required: true },
     previousQuantity: { type: Number, required: true, min: 0 },
     quantityChange: { type: Number, required: true },
@@ -55,6 +59,10 @@ stockMovementSchema.pre("validate", function () {
   }
   if (this.type in ORDER_MOVEMENTS !== Boolean(this.orderId)) {
     this.invalidate("orderId", "Order changes, and only those, belong to an order.");
+  }
+  const bySystem = this.userId === null;
+  if (bySystem !== Boolean(this.approvedBy) || (bySystem && this.type !== "RESERVE")) {
+    this.invalidate("userId", "A user is required, except for a late reservation, which names the approver.");
   }
 });
 

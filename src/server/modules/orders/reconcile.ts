@@ -13,7 +13,7 @@ export type ReconcileReport = {
   short: { number: string; message: string }[];
 };
 
-const REASON = "Reserved later: this order was approved before approvals reserved stock";
+const REASON = "Legacy stock reservation: this order was approved before approvals reserved stock";
 
 /**
  * Reserves stock for orders that were approved before approvals did so, oldest first. Each
@@ -53,16 +53,17 @@ function reserveLater(context: TenantContext, orderId: Types.ObjectId): Promise<
     }).lean();
     if (!order || (await hasReservation(context, orderId, session))) return false;
 
-    // Nobody is signed in here, so the entries name the person whose approval they complete.
-    const { userId } = order.timeline.findLast(({ action }) => action === "APPROVE")!;
-    const step = { action: "RESERVE", from: "APPROVED", to: "APPROVED", userId, at: new Date(), reason: REASON };
+    // The system does this, now. The person who approved the order is only referred to.
+    const approvedBy = order.timeline.findLast(({ action }) => action === "APPROVE")!.userId!;
+    const bySystem = { userId: null, approvedBy };
+    const step = { action: "RESERVE", from: "APPROVED", to: "APPROVED", ...bySystem, at: new Date(), reason: REASON };
     // Changing the order makes a simultaneous cancellation conflict instead of missing this.
     await OrderModel.updateOne(
       scoped(context, { _id: orderId, status: order.status, version: order.version }),
       { $inc: { version: 1 }, $push: { timeline: step } },
       { session, runValidators: true },
     );
-    await reserveStock({ ...context, userId }, order, REASON, session);
+    await reserveStock({ ...context, ...bySystem }, order, REASON, session);
     return true;
   });
 }

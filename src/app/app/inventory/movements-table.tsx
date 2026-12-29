@@ -32,7 +32,7 @@ export function MovementsTable({ movements, empty, hideProduct = false }: Props)
       </thead>
       <tbody>
         {movements.map((movement) => {
-          const { product, warehouse, user, reason, order } = movement;
+          const { product, warehouse, user, approvedBy, reason, order } = movement;
           const type = movementLabel(movement.type);
           const when = formatDateTime(movement.createdAt);
           return (
@@ -54,6 +54,7 @@ export function MovementsTable({ movements, empty, hideProduct = false }: Props)
                   ) : null}
                   {order ? ": " : null}
                   {reason}
+                  {approvedBy ? `. Originally approved by ${approvedBy}.` : null}
                 </span>
                 <span className={table.narrow}>
                   {warehouse.code}, {user}, {when}
