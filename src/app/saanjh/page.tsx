@@ -47,7 +47,7 @@ export default function SaanjhPage() {
     <div className={styles.page}>
       <a href="#main" className={styles.skip}>Skip to content</a>
       <header className={styles.header}>
-        <Link href="/saanjh" className={styles.name} aria-label="Saanjh, home">
+        <Link href="/saanjh" className={styles.name}>
           Saanjh <span lang="hi">साँझ</span>
         </Link>
         <nav aria-label="On this page">

@@ -240,7 +240,7 @@ erDiagram
 | `zod` | Server-side validation of input and environment variables |
 | `tailwindcss`, `@tailwindcss/postcss`, `tw-animate-css` | Required by shadcn/ui components |
 | `class-variance-authority`, `clsx`, `tailwind-merge` | Required by shadcn/ui components |
-| `gsap` | The scroll scene on the brand page, with its ScrollTrigger plugin. It ties one timeline of overlapping movements to the scroll position, in both directions and after a resize. Loaded on that page only |
+| `gsap` | The scroll scene on the brand page, with its ScrollTrigger plugin. It ties one timeline of overlapping movements to the scroll position, in both directions and after a resize. Only that page uses it; the front page fetches it ahead of the click |
 | `server-only` | Fails the build if server code reaches the browser |
 | `vitest`, `mongodb-memory-server` | Tests against a real replica set |
 
