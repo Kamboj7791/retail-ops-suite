@@ -1,10 +1,8 @@
 # Architecture
 
-Items marked *(planned)* are agreed design, not yet in the code.
-
 ```mermaid
 flowchart TD
-  Browser --> Brand["Brand page, static (planned)"]
+  Browser --> Brand["Front page and brand page: static"]
   Browser --> Pages["Suite pages: Server Components"]
   Browser --> API["/api/v1 route handlers"]
   Pages --> Ctx["Request context: user, company, role"]
@@ -24,6 +22,7 @@ flowchart TD
 | Path | Contents |
 |---|---|
 | `src/app` | Pages and thin route handlers; no business rules |
+| `src/app/saanjh` | The brand page, with its own fonts, icon and drawings |
 | `src/server/auth` | Sign-in, sessions, request context, permissions |
 | `src/server/db` | Connection, transactions, models, company scoping |
 | `src/server/errors` | `AppError` and the mapping from any thrown value |
@@ -257,3 +256,20 @@ sequenceDiagram
 - **Usage.** `aiusagelogs` keeps the user, model, tokens and outcome of each question, never its
   text. Admins see their company's total.
 - **Output.** Shown as plain text, never as HTML.
+
+## Brand page
+
+`/saanjh` is static and uses neither the database nor the session.
+
+- **One drawing, many states.** `Lamp` and `Terrace` are drawn in code. The lamp follows one CSS
+  property, `--light`, from 0 (disc lowered, off) to 1 (raised, full). The scroll scene, the
+  slider and the still pictures all set that same property.
+- **The scroll scene.** `evening-scene.module.scss` stacks the three pictures of the evening and holds
+  them with `position: sticky`. `evening-scene.tsx` moves a GSAP timeline along with the scroll
+  position. The page has its final height before any script runs, so nothing jumps.
+- **Still version.** The same markup without the media query
+  `(prefers-reduced-motion: no-preference) and (scripting: enabled)` is three pictures side by side.
+  Turning on reduced motion while the page is open switches to it.
+- **Interactions.** The slider that lifts the disc and the choice of finish are native inputs, so
+  they work with keyboard and screen readers. The finish needs no script.
+- **Fonts.** `साँझ` uses a file with only its four characters: 4 KB, where all of Devanagari takes 69 KB.

@@ -1,0 +1,311 @@
+@use "../../styles/mixins" as *;
+
+// Finishes. Any element can set one; every lamp inside takes it over.
+.page,
+.pital,
+.finishes:has(input[value="pital"]:checked) {
+  --metal: #c08a3e;
+  --metal-light: #f3cf86;
+  --metal-dark: #7d5024;
+}
+
+.geru,
+.finishes:has(input[value="geru"]:checked) {
+  --metal: #b04a33;
+  --metal-light: #de8463;
+  --metal-dark: #6f2822;
+}
+
+.kajal,
+.finishes:has(input[value="kajal"]:checked) {
+  --metal: #37303c;
+  --metal-light: #776b7e;
+  --metal-dark: #17121b;
+}
+
+.raakh,
+.finishes:has(input[value="raakh"]:checked) {
+  --metal: #a49ca3;
+  --metal-light: #d9d2d6;
+  --metal-dark: #6b636d;
+}
+
+.page {
+  --ink: #2d1233;
+  --pale: #ffeadf;
+  --gutter: max(1.25rem, calc((100vw - 76rem) / 2));
+
+  background: #1d0f2b;
+  color: var(--ink);
+  font-family: var(--font-saanjh-text), sans-serif;
+  font-size: 1.125rem;
+  line-height: 1.55;
+
+  h1,
+  h2 {
+    font-family: var(--font-saanjh-display), serif;
+    font-weight: 400;
+    letter-spacing: -0.015em;
+    line-height: 1.12;
+    text-wrap: balance;
+  }
+
+  [lang="hi"] { font-family: var(--font-saanjh-hindi), serif; }
+
+  h2 { font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem); }
+
+  a:focus-visible {
+    border-radius: 0.25rem;
+    outline: 3px solid currentcolor;
+    outline-offset: 4px;
+  }
+}
+
+.skip {
+  position: absolute;
+  z-index: 10;
+  top: 0.75rem;
+  left: 0.75rem;
+  padding: 0.6rem 1rem;
+  background: var(--ink);
+  color: var(--pale);
+
+  &:not(:focus) { translate: 0 -200%; }
+}
+
+// Opening
+.hero {
+  --sun-left: 84%;
+  --sun-top: 67%;
+  --sun-size: clamp(5rem, 10vw, 9rem);
+  --kite-left: 80%;
+  --kite-size: clamp(3rem, 6vw, 5.5rem);
+
+  min-height: min(100svh, 56rem);
+  display: grid;
+
+  @include from("md") {
+    --sun-left: 68%;
+    --sun-top: 40%;
+  }
+
+  @include from("lg") { --sun-left: 53%; }
+}
+
+.header {
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 2rem;
+  padding: 1rem var(--gutter);
+
+  nav {
+    display: flex;
+    gap: 1.75rem;
+  }
+
+  a { padding-block: 0.6rem; }
+  nav a:hover { text-decoration: underline; text-underline-offset: 0.3em; }
+}
+
+.name {
+  font-family: var(--font-saanjh-display), serif;
+  font-size: 1.625rem;
+
+  span { margin-left: 0.3em; opacity: 0.75; }
+}
+
+.heroBody {
+  display: grid;
+  gap: 2rem;
+  height: 100%;
+  padding-inline: var(--gutter);
+
+  @include from("md") { grid-template-columns: 1.15fr 1fr; }
+}
+
+.heroText {
+  max-width: 34rem;
+  padding-top: clamp(9.25rem, 18vh, 10.5rem);
+
+  // Smaller in a low window too, to keep the words above the roofs.
+  h1 { font-size: clamp(2.75rem, min(1.7rem + 5vw, 10svh), 5.25rem); }
+  p { max-width: 27rem; margin-block: 1.25rem 1.75rem; }
+}
+
+.button {
+  display: inline-block;
+  padding: 0.8rem 1.5rem;
+  border-radius: 99rem;
+  background: var(--ink);
+  color: var(--pale);
+  font-weight: 500;
+  transition: background-color 160ms, translate 160ms;
+
+  &:hover { background: #5a2354; translate: 0 -2px; }
+  &:active { translate: 0; }
+}
+
+.heroLamp {
+  align-self: end;
+  justify-self: center;
+  width: clamp(12rem, 32vw, 25rem);
+  margin-bottom: 2.2rem;
+}
+
+// An evening: the same wall as in the opening, seen from the front
+.evening {
+  padding: clamp(3rem, 8vw, 7rem) var(--gutter);
+  background: #eba995;
+
+  // The scene ends at night and leads straight into the dark part of the page.
+  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) { padding-bottom: 0; }
+}
+
+.intro {
+  display: grid;
+  gap: 1rem 4rem;
+  margin-bottom: clamp(2rem, 5vw, 4rem);
+
+  @include from("md") {
+    grid-template-columns: 1.4fr 1fr;
+    align-items: end;
+  }
+}
+
+// After dark
+.afterDark {
+  background: linear-gradient(#7b3560, #45204f 45%, #1d0f2b);
+  color: var(--pale);
+}
+
+.parts,
+.finishes {
+  display: grid;
+  align-items: center;
+  gap: 3rem clamp(2rem, 8vw, 8rem);
+  padding: clamp(4rem, 9vw, 8rem) var(--gutter);
+
+  @include from("md") { grid-template-columns: 1fr 1fr; }
+}
+
+.partsLamp,
+.finishLamp {
+  justify-self: center;
+  width: clamp(12rem, 30vw, 24rem);
+}
+
+.finishLamp { --light: 1; }
+
+.dimmer {
+  justify-self: center;
+  width: min(100%, 24rem);
+}
+
+.partsLamp { margin-inline: auto; }
+
+.parts dl {
+  display: grid;
+  gap: 1.75rem;
+  margin-top: 2rem;
+}
+
+.parts dt { font-size: 1.375rem; font-weight: 600; }
+.parts dd { max-width: 30rem; }
+
+.finishes fieldset {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 2rem;
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 1.1rem;
+    padding: 0.75rem;
+    border-radius: 99rem;
+    cursor: pointer;
+  }
+
+  label:hover { background: rgb(255 234 223 / 8%); }
+  label:has(:checked) { background: rgb(255 234 223 / 16%); }
+  label:has(:focus-visible) { outline: 3px solid var(--pale); outline-offset: 2px; }
+  strong { display: block; font-size: 1.25rem; font-weight: 600; line-height: 1.25; }
+}
+
+.finishes input { position: absolute; opacity: 0; }
+
+.swatch {
+  flex: none;
+  width: 3rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(110deg, var(--metal-dark), var(--metal-light) 35%, var(--metal) 60%, var(--metal-dark));
+}
+
+.specs {
+  padding: clamp(3rem, 7vw, 6rem) var(--gutter) clamp(5rem, 10vw, 9rem);
+
+  dl {
+    display: grid;
+    gap: 0 4rem;
+    margin-top: 2rem;
+
+    @include from("md") { grid-template-columns: 1fr 1fr; }
+  }
+
+  dl > div {
+    display: grid;
+    grid-template-columns: 7rem 1fr;
+    gap: 1rem;
+    padding-block: 0.9rem;
+    border-top: 1px solid rgb(255 234 223 / 22%);
+  }
+
+  dt { font-weight: 600; }
+}
+
+.note {
+  margin-bottom: 0.75rem;
+  font-size: 1rem;
+  opacity: 0.8;
+}
+
+// Closing
+.closing {
+  --sky-top: #1d0f2b;
+  --stars-left: 48%; // beside the words, never behind them
+
+  color: var(--pale);
+
+}
+
+.footer {
+  display: grid;
+  gap: 2rem;
+  min-height: 34rem;
+  padding: 3rem var(--gutter) 0;
+
+  @include from("md") { grid-template-columns: 1.15fr 1fr; }
+
+  p { max-width: 28rem; }
+  p + p { margin-top: 1rem; }
+  a { text-decoration: underline; text-underline-offset: 0.3em; }
+  .closingLine {
+    max-width: none;
+    font-family: var(--font-saanjh-display), serif;
+    font-size: clamp(2.25rem, 1.5rem + 3.4vw, 4rem);
+    line-height: 1.12;
+  }
+}
+
+.closingLamp {
+  align-self: end;
+  justify-self: center;
+  width: clamp(11rem, 24vw, 19rem);
+  margin-bottom: 2.2rem;
+}

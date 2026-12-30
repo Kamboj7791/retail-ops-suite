@@ -65,6 +65,8 @@ data makes "the last 30 days" look empty. To renew it, use a new database name.
 
 ## 4. Check
 
+- Open `/` and `/saanjh`, and share a link to each in a chat to see the preview image. Its address
+  comes from Vercel's production domain, so previews only work on the live site.
 - `GET /api/v1/health` answers `{"status":"ok"}`.
 - Sign in as each of the three roles. The warehouse account sees no order amounts.
 - Create, submit, approve, pack, dispatch and deliver one order.

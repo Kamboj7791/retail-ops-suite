@@ -51,6 +51,12 @@
   display: block;
   font-weight: 500;
 
+  // At least 24px to tap, without moving anything.
+  &:is(a) {
+    padding-block: 0.125rem;
+    margin-block: -0.125rem;
+  }
+
   &:is(a):hover {
     text-decoration: underline;
     text-underline-offset: 0.2em;

@@ -1,0 +1,68 @@
+@use "../styles/mixins" as *;
+
+.page {
+  display: grid;
+  min-height: 100svh;
+
+  @include from("md") { grid-template-columns: 1fr 1fr; }
+
+  h2 { font-size: clamp(2.25rem, 1.6rem + 2.6vw, 3.75rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; }
+  p { max-width: 25rem; margin-block: 0.75rem 1.5rem; font-size: 1.125rem; line-height: 1.5; }
+}
+
+.suite,
+.brand > :last-child {
+  padding: clamp(2rem, 6vw, 5rem) clamp(1.25rem, 5vw, 4.5rem);
+}
+
+.suite {
+  display: flex;
+  flex-direction: column;
+
+  svg { width: 100%; max-width: 34rem; margin-top: auto; padding-top: 2.5rem; }
+}
+
+.page .source {
+  margin-top: 1rem;
+  color: var(--muted-foreground);
+  font-size: 0.9375rem;
+
+  a { text-decoration: underline; text-underline-offset: 0.25em; }
+}
+
+.shelf { stroke: var(--border); stroke-width: 6; }
+.box { fill: var(--chart-available); }
+.reserved { fill: var(--chart-reserved); }
+
+.brand {
+  --sky-shade: rgb(45 18 51 / 45%);
+  --sun-left: 26%;
+  --sun-size: clamp(4rem, 8vw, 7rem);
+  --kite-left: 80%;
+  --kite-top: 40%;
+  --metal: #c08a3e;
+  --metal-light: #f3cf86;
+  --metal-dark: #7d5024;
+
+  min-height: 36rem;
+  color: #ffeadf;
+}
+
+.visit {
+  display: inline-block;
+  padding: 0.7rem 1.4rem;
+  border-radius: 99rem;
+  background: #ffeadf;
+  color: #2d1233;
+  font-weight: 500;
+
+  &:hover { background: #fff; }
+  &:focus-visible { outline: 3px solid #ffeadf; outline-offset: 3px; }
+}
+
+.lamp {
+  position: absolute;
+  right: 12%;
+  bottom: 2.2rem;
+  width: clamp(9rem, 19vw, 17rem);
+}
