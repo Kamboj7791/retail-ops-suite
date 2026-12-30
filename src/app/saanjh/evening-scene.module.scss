@@ -1,0 +1,134 @@
+@use "../../styles/mixins" as *;
+
+// Everything is nested in .stage, so that it wins over the styles of the terrace and the
+// lamp in whatever order the files are loaded.
+
+// Without motion or scripts: three pictures with their captions, side by side.
+.stage {
+  .times {
+    display: grid;
+    gap: 2.5rem 1.5rem;
+
+    @include from("md") { grid-template-columns: repeat(3, 1fr); }
+  }
+
+  .frame {
+    --sun-left: 30%;
+    --sun-size: 4.5rem;
+    --kite-size: 2.5rem;
+
+    aspect-ratio: 5 / 4;
+    border-radius: 0.25rem;
+
+    @include from("md") { aspect-ratio: 3 / 4; }
+  }
+
+  .frameLamp {
+    position: absolute;
+    bottom: 1.35rem;
+    left: 50%;
+    width: 52%;
+    max-width: 13rem;
+    translate: -50%;
+  }
+
+  .caption {
+    h3 { margin-top: 1rem; font-size: 1.375rem; font-weight: 600; }
+    time { margin-right: 0.4em; font-weight: 400; }
+  }
+
+  .lamp { display: none; }
+}
+
+// With motion: the pictures become one full-screen scene, with a single lamp in front.
+// Keep the condition the same as in evening-scene.tsx.
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .track {
+    height: 340svh;
+    margin-inline: calc(var(--gutter) * -1);
+  }
+
+  .stage {
+    // The lamp's glass is 128 of its 240 units wide. The sun has the same size and sets behind it.
+    --lamp-width: min(58vw, 38svh);
+    --lamp-left: 50%;
+
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    overflow: hidden;
+
+    @include from("md") {
+      --lamp-width: min(44vw, 52svh, 27rem);
+      --lamp-left: 64%;
+    }
+
+    .frame {
+      --sun-size: calc(var(--lamp-width) * 128 / 240);
+      --sun-left: calc(var(--lamp-left) - var(--sun-size) / 2);
+      --sun-shift: none;
+      --sun-top: 40%;
+      --kite-left: 76%;
+      --kite-top: 34%;
+      --stars-top: 27%;
+      --kite-size: clamp(3rem, 6vw, 5.5rem);
+
+      position: absolute;
+      inset: 0;
+      aspect-ratio: auto;
+      border-radius: 0;
+
+      @include from("md") {
+        --sun-top: 14%;
+        --kite-left: 84%;
+        --kite-top: 16%;
+        --stars-top: 0;
+        --stars-left: 46%;
+      }
+    }
+
+    .times > li + li .frame {
+      opacity: 0;
+      will-change: opacity;
+    }
+
+    // The upper dusk sky is deeper here, because pale letters on the pink are too faint to read.
+    .times > li:nth-child(2) .frame {
+      background:
+        linear-gradient(rgb(45 18 51 / 45%) 35%, transparent 78%),
+        linear-gradient(var(--sky-top), var(--sky-middle) 48%, var(--sky-low) 82%);
+    }
+
+    .frameLamp { display: none; }
+
+    .lamp {
+      --light: 0;
+
+      position: absolute;
+      z-index: 1;
+      bottom: 2.2rem;
+      left: var(--lamp-left);
+      display: block;
+      width: var(--lamp-width);
+      translate: -50%;
+    }
+
+    .caption {
+      position: absolute;
+      z-index: 2;
+      top: 10svh;
+      left: var(--gutter);
+      max-width: min(22rem, calc(100% - 2 * var(--gutter)));
+
+      @include from("md") { top: 12svh; }
+
+      h3 { margin: 0 0 0.6rem; font-size: clamp(2rem, 1.4rem + 2.2vw, 3.25rem); line-height: 1.12; }
+      time { display: block; margin: 0 0 0.3em; font-size: 0.6em; }
+    }
+
+    .times > li + li .caption {
+      color: var(--pale);
+      opacity: 0;
+    }
+  }
+}

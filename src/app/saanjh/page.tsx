@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Anek_Latin, Gotu } from "next/font/google";
 import Link from "next/link";
+import { EveningScene } from "./evening-scene";
+import scene from "./evening-scene.module.scss";
 import { Lamp } from "./lamp";
 import styles from "./saanjh.module.scss";
 import { Terrace, type Time } from "./terrace";
@@ -74,17 +76,22 @@ export default function SaanjhPage() {
             <h2 id="evening-title">As one goes down, the other comes up</h2>
             <p>साँझ (saanjh) is Hindi for the hour when the sun has almost gone and nobody has switched on a light yet.</p>
           </div>
-          <ol className={styles.times}>
-            {EVENING.map(({ time, clock, title, text: description }) => (
-              <li key={time}>
-                <Terrace time={time} className={styles.frame}>
-                  <Lamp className={styles.frameLamp} />
-                </Terrace>
-                <h3><time>{clock}</time> {title}</h3>
-                <p>{description}</p>
-              </li>
-            ))}
-          </ol>
+          <EveningScene>
+            <ol className={scene.times}>
+              {EVENING.map(({ time, clock, title, text: description }) => (
+                <li key={time}>
+                  <Terrace time={time} className={scene.frame}>
+                    <Lamp className={scene.frameLamp} />
+                  </Terrace>
+                  <div className={scene.caption}>
+                    <h3><time>{clock}</time> {title}</h3>
+                    <p>{description}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <Lamp className={scene.lamp} />
+          </EveningScene>
         </section>
 
         <div className={styles.afterDark}>
@@ -125,6 +132,7 @@ export default function SaanjhPage() {
           </section>
 
           <section className={styles.specs} aria-labelledby="specs-title">
+            <p className={styles.note}>Concept specifications – illustrative only</p>
             <h2 id="specs-title">The plain facts</h2>
             <dl>
               {SPECS.map(([term, value]) => (
@@ -143,7 +151,7 @@ export default function SaanjhPage() {
           <div>
             <p className={styles.closingLine}>Stay out a little longer.</p>
             <p>Saanjh is an invented brand, made to show design and motion work. The lamp does not exist and nothing is for sale.</p>
-            <p><Link href="/">Back to the project</Link></p>
+            <p><Link href="/" prefetch={false}>Back to the project</Link></p>
           </div>
           <Lamp className={styles.closingLamp} />
         </footer>

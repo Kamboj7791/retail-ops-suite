@@ -156,6 +156,9 @@
 .evening {
   padding: clamp(3rem, 8vw, 7rem) var(--gutter);
   background: #eba995;
+
+  // The scene ends at night and leads straight into the dark part of the page.
+  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) { padding-bottom: 0; }
 }
 
 .intro {
@@ -167,37 +170,6 @@
     grid-template-columns: 1.4fr 1fr;
     align-items: end;
   }
-}
-
-.times {
-  display: grid;
-  gap: 2.5rem 1.5rem;
-
-  @include from("md") { grid-template-columns: repeat(3, 1fr); }
-
-  h3 { margin-top: 1rem; font-size: 1.375rem; font-weight: 600; }
-  time { margin-right: 0.4em; font-weight: 400; }
-}
-
-.frame {
-  --wall-height: 3rem;
-  --sun-left: 30%;
-  --sun-size: 4.5rem;
-  --kite-size: 2.5rem;
-
-  aspect-ratio: 5 / 4;
-  border-radius: 0.25rem;
-
-  @include from("md") { aspect-ratio: 3 / 4; }
-}
-
-.frameLamp {
-  position: absolute;
-  bottom: 1.35rem;
-  left: 50%;
-  width: 52%;
-  max-width: 13rem;
-  translate: -50%;
 }
 
 // After dark
@@ -287,14 +259,19 @@
   dt { font-weight: 600; }
 }
 
+.note {
+  margin-bottom: 0.75rem;
+  font-size: 1rem;
+  opacity: 0.8;
+}
+
 // Closing
 .closing {
   --sky-top: #1d0f2b;
+  --stars-left: 48%; // beside the words, never behind them
 
   color: var(--pale);
 
-  // Stars only beside the words, never behind them.
-  svg:first-of-type { left: 48%; }
 }
 
 .footer {
