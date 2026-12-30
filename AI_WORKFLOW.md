@@ -3,23 +3,18 @@
 This file describes how the project was really made. Quoted prompts are copied from the project's
 chat history, shortened where marked with […].
 
-> **TO FILL IN before submitting:** the lines marked like this one need my own answer. Delete the
-> markers afterwards.
-
 ## Tools, and what they did
 
 | Tool | Used for |
 |---|---|
 | Claude Code (VS Code extension, model Claude Opus 5.6) | Planning, code, tests, documentation, browser checks, Git commits |
+| ChatGPT | Understanding assignment requirements, breaking the work into development phases, preparing and refining Claude Code prompts, reviewing implementation reports and screenshots, interpreting test results and GitHub workflows, and helping make technical and project decisions. |
 | GitHub Actions | Lint, types, tests and build on every pull request |
 | Gitleaks, `npm audit` | Looking for secrets and vulnerable packages before each push |
 
-Claude Code wrote the code. I set the requirements and limits, decided between options, reviewed
-each report, and approved every plan and push. I opened and merged the pull requests myself.
-Commits made with Claude carry a `Co-Authored-By` line.
-
-> **TO FILL IN:** Any other AI tool I used, for example to write prompts. Which files I read
-> line by line, and which parts I changed or tried out by hand.
+ChatGPT and Claude Code are the only AI tools I used. Claude Code wrote the application code, and I
+did not change it by hand. I set the requirements and limits, decided between options, and approved
+every plan and push. I opened and merged the pull requests myself. Commits made with Claude carry a `Co-Authored-By` line.
 
 ## Planning
 
@@ -38,8 +33,8 @@ Commits made with Claude carry a `Co-Authored-By` line.
 - The assignment PDF, and the repository itself: every step started by reading the merged code.
 - [docs/architecture.md](docs/architecture.md) and [docs/database.md](docs/database.md), updated in
   each pull request, so that later work followed the same rules.
-- Decisions I made or approved, in writing: whole paise, one warehouse per order, rejected orders are final, only
-  admins cancel approved orders.
+- Decisions I made or approved, in writing: whole paise, one warehouse per order,
+  rejected orders are final, only admins cancel approved orders.
 - Rules enforced by tools and not by memory: lint forbids UI code from importing server code,
   and a database plugin refuses any query that is not limited to one company.
 
@@ -77,6 +72,8 @@ twice at the same moment.
 
 ## Checking the output
 
+Claude Code ran these checks and reported the results:
+
 - **Tests against a real database.** Transactions do not exist on a standalone MongoDB, so tests run
   on a replica set, on versions 7.0 and 8.0. The case of two approvals for the last units is one
   of them.
@@ -85,16 +82,21 @@ twice at the same moment.
   that could never run. The gap got a test and the code was removed.
 - **A real browser** on the production build, in desktop and phone sizes, and looking at the
   screenshots.
-- **My approval** after each report. The wrong name in the history, below, was found there.
 
-> **TO FILL IN:** How I checked the code and the running app myself.
+My own review was mainly of the development reports, screenshots, test results, commits and pull
+requests. The wrong name in the history, below, was found in such a review, with ChatGPT. I did not
+read every source file line by line.
+
+I have not yet run the application or tested its complete workflows myself. Live testing is pending
+deployment.
 
 ## When the AI got it wrong
 
-**The history named the wrong person. I caught this one.** Orders approved before pull request 5 held no
-stock, so a command reserves it later. The first version wrote these entries in the name of the
+**The history named the wrong person.** ChatGPT identified this issue while reviewing the
+implementation report with me. I asked Claude Code to investigate and correct the attribution.
+Orders approved before pull request 5 held no stock, so a command reserves it later. The first version wrote these entries in the name of the
 person who had approved the order, although they had not done it. The tests passed, because
-none of them checked whose name was written. I noticed it in the report and asked for a correction:
+none of them checked whose name was written. The request for the correction said:
 
 > The original approver must not be shown as the person who performed a reservation later through
 > reconciliation.
@@ -116,4 +118,12 @@ and the check now measures the size on screen. This was fixed before the commit 
 The test counts were blank: the tests had never started. The check was repeated with an unbroken
 control run, which has to pass.
 
-> **TO FILL IN:** What I learned from this, in my own words, and how many hours I spent in total.
+## What I learned
+
+I learned about full-stack application architecture, authentication, role-based access,
+multi-tenancy, inventory, order management and AI integration. I also learned about Git and GitHub
+workflows, automated testing, debugging and deployment planning.
+
+## Time spent
+
+Approximately 16 hours (estimated two working days).
