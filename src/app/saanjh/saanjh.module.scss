@@ -50,6 +50,8 @@
     text-wrap: balance;
   }
 
+  [lang="hi"] { font-family: var(--font-saanjh-hindi), serif; }
+
   h2 { font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem); }
 
   a:focus-visible {
@@ -130,7 +132,8 @@
   max-width: 34rem;
   padding-top: clamp(9.25rem, 18vh, 10.5rem);
 
-  h1 { font-size: clamp(2.75rem, 1.7rem + 5vw, 5.25rem); }
+  // Smaller in a low window too, to keep the words above the roofs.
+  h1 { font-size: clamp(2.75rem, min(1.7rem + 5vw, 10svh), 5.25rem); }
   p { max-width: 27rem; margin-block: 1.25rem 1.75rem; }
 }
 
@@ -141,8 +144,10 @@
   background: var(--ink);
   color: var(--pale);
   font-weight: 500;
+  transition: background-color 160ms, translate 160ms;
 
-  &:hover { background: #5a2354; }
+  &:hover { background: #5a2354; translate: 0 -2px; }
+  &:active { translate: 0; }
 }
 
 .heroLamp {
@@ -190,13 +195,18 @@
 
 .partsLamp,
 .finishLamp {
-  --light: 1;
-
   justify-self: center;
   width: clamp(12rem, 30vw, 24rem);
 }
 
-.partsLamp { --light: 0.35; }
+.finishLamp { --light: 1; }
+
+.dimmer {
+  justify-self: center;
+  width: min(100%, 24rem);
+}
+
+.partsLamp { margin-inline: auto; }
 
 .parts dl {
   display: grid;

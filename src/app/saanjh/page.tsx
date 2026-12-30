@@ -1,19 +1,16 @@
 import type { Metadata } from "next";
-import { Anek_Latin, Gotu } from "next/font/google";
 import Link from "next/link";
 import { EveningScene } from "./evening-scene";
 import scene from "./evening-scene.module.scss";
 import { Lamp } from "./lamp";
+import { LampDimmer } from "./lamp-dimmer";
 import styles from "./saanjh.module.scss";
 import { Terrace, type Time } from "./terrace";
-
-// Gotu has Latin and Devanagari letters drawn together, for the name in both scripts.
-const display = Gotu({ weight: "400", subsets: ["latin", "devanagari"], variable: "--font-saanjh-display" });
-const text = Anek_Latin({ subsets: ["latin"], variable: "--font-saanjh-text" });
 
 export const metadata: Metadata = {
   title: { absolute: "Saanjh, a lamp that sets like the sun" },
   description: "Saanjh is a cordless table lamp with a glass disc. Lower the disc into its base and the light goes down with it.",
+  openGraph: { siteName: "Saanjh", type: "website", locale: "en_IN" },
 };
 
 const EVENING: { time: Time; clock: string; title: string; text: string }[] = [
@@ -47,7 +44,7 @@ const SPECS = [
 
 export default function SaanjhPage() {
   return (
-    <div className={`${styles.page} ${display.variable} ${text.variable}`}>
+    <div className={styles.page}>
       <a href="#main" className={styles.skip}>Skip to content</a>
       <header className={styles.header}>
         <Link href="/saanjh" className={styles.name} aria-label="Saanjh, home">
@@ -74,7 +71,7 @@ export default function SaanjhPage() {
         <section id="evening" className={styles.evening} aria-labelledby="evening-title">
           <div className={styles.intro}>
             <h2 id="evening-title">As one goes down, the other comes up</h2>
-            <p>साँझ (saanjh) is Hindi for the hour when the sun has almost gone and nobody has switched on a light yet.</p>
+            <p><span lang="hi">साँझ</span> (saanjh) is Hindi for the hour when the sun has almost gone and nobody has switched on a light yet.</p>
           </div>
           <EveningScene>
             <ol className={scene.times}>
@@ -96,7 +93,9 @@ export default function SaanjhPage() {
 
         <div className={styles.afterDark}>
           <section id="lamp" className={styles.parts} aria-labelledby="lamp-title">
-            <Lamp className={styles.partsLamp} showTravel />
+            <LampDimmer className={styles.dimmer}>
+              <Lamp className={styles.partsLamp} showTravel />
+            </LampDimmer>
             <div>
               <h2 id="lamp-title">Three parts, one gesture</h2>
               <dl>

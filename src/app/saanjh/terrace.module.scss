@@ -3,7 +3,10 @@
 
   position: relative;
   overflow: hidden;
-  background: linear-gradient(var(--sky-top), var(--sky-middle) 48%, var(--sky-low) 82%);
+  // --sky-shade darkens the upper sky for pale text, behind the sun and the kite.
+  background:
+    linear-gradient(var(--sky-shade, transparent) 35%, transparent 78%),
+    linear-gradient(var(--sky-top), var(--sky-middle) 48%, var(--sky-low) 82%);
 }
 
 // :where() has no weight, so a page can override any of these on the same element.

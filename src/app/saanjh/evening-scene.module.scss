@@ -92,12 +92,8 @@
       will-change: opacity;
     }
 
-    // The upper dusk sky is deeper here, because pale letters on the pink are too faint to read.
-    .times > li:nth-child(2) .frame {
-      background:
-        linear-gradient(rgb(45 18 51 / 45%) 35%, transparent 78%),
-        linear-gradient(var(--sky-top), var(--sky-middle) 48%, var(--sky-low) 82%);
-    }
+    // Pale letters on the pink dusk sky alone are too faint to read.
+    .times > li:nth-child(2) .frame { --sky-shade: rgb(45 18 51 / 45%); }
 
     .frameLamp { display: none; }
 

@@ -3,6 +3,11 @@
   overflow: visible;
 }
 
+// Choosing another finish blends into the new colour.
+.metal,
+.metalLight,
+.metalDark { transition: stop-color 400ms ease; }
+
 .metal { stop-color: var(--metal); }
 .metalLight { stop-color: var(--metal-light); }
 .metalDark { stop-color: var(--metal-dark); }
