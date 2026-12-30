@@ -1,9 +1,19 @@
 # Godown
 
 A multi-tenant retail operations suite: inventory and orders for companies that
-supply retail stores, with one login, one database and one set of stock rules.
+supply retail stores, with one login, one database and one set of stock rules. It has a
+dashboard, an AI assistant that answers from live data, and a public page for an invented
+brand, **Saanjh**.
 
-> **Status:** in progress. The table below is the source of truth for what works today.
+| | |
+|---|---|
+| Live site | Not deployed yet |
+| Video | Not recorded yet |
+| Suite | `/login`, with the [demo accounts](#demo-accounts) |
+| Brand page | `/saanjh` |
+| How AI was used | [AI_WORKFLOW.md](AI_WORKFLOW.md) |
+
+![The front page: Godown on the left, Saanjh on the right](src/app/opengraph-image.png)
 
 | Area | Status |
 |---|---|
@@ -15,7 +25,7 @@ supply retail stores, with one login, one database and one set of stock rules.
 | Company dashboard: order value, sales, low stock, run-out forecast | Done |
 | AI assistant: streamed answers from live data, read-only | Done; tested with simulated model replies |
 | Deployment | Prepared, not deployed yet |
-| Brand page (Saanjh) | Not started |
+| Front page and brand page (Saanjh) with a scroll scene | Done |
 
 ## Setup
 
@@ -108,6 +118,64 @@ TEST_MONGODB_URI="mongodb://127.0.0.1:27019/?directConnection=true" npm test
 Variables are validated when the server starts. Messages name the variable but
 never print its value.
 
+## Architecture
+
+```mermaid
+flowchart TD
+  Browser --> Brand["Front page and Saanjh: static"]
+  Browser --> Pages["Suite pages: Server Components"]
+  Browser --> API["/api/v1 route handlers"]
+  Pages --> Ctx["Request context: user, company, role"]
+  API --> Ctx
+  Ctx --> Services["Services: every business rule"]
+  API --> Chat["Assistant: read-only tools"]
+  Chat --> Services
+  Chat <--> OpenRouter
+  Services --> Tx["withTransaction"]
+  Services --> Models["Company-scoped models"]
+  Tx --> Mongo[(MongoDB replica set)]
+  Models --> Mongo
+```
+
+Pages, the API and the assistant call the same services, so each rule exists once. A service
+checks the role and limits every query to the user's company. A database plugin refuses any
+query without a company, in case a service forgets.
+
+| Path | Contents |
+|---|---|
+| `src/app` | Pages and thin route handlers; `src/app/saanjh` is the brand page |
+| `src/server/modules` | One folder per domain: service and schemas |
+| `src/server/auth`, `db`, `errors`, `http` | Sign-in and permissions, database layer, error handling, request parsing |
+| `src/components`, `src/lib` | User interface and shared helpers |
+| `scripts`, `tests` | Seed and maintenance commands; unit and integration tests |
+
+## Database design
+
+```mermaid
+erDiagram
+  COMPANY ||--o{ USER : employs
+  COMPANY ||--o{ WAREHOUSE : owns
+  COMPANY ||--o{ PRODUCT : sells
+  COMPANY ||--o{ CUSTOMER : supplies
+  PRODUCT ||--o{ INVENTORY : "stocked as"
+  WAREHOUSE ||--o{ INVENTORY : holds
+  INVENTORY ||--o{ STOCK_MOVEMENT : "changed by"
+  CUSTOMER ||--o{ ORDER : places
+  WAREHOUSE ||--o{ ORDER : fulfils
+  ORDER ||--|{ ORDER_ITEM : embeds
+  ORDER |o--o{ STOCK_MOVEMENT : causes
+```
+
+- **`inventory`** holds one record per product and warehouse, with `available` and `reserved` units.
+  Approving moves units from the first to the second, dispatching removes them from the second.
+- **Two approvals for the last units:** both update the same record under the condition
+  `available >= quantity`, inside a transaction. MongoDB lets one through; the other is told that
+  there is not enough stock.
+- **Repeated requests:** the browser sends one key per action. The key is saved in the same
+  transaction as the change, so a repeat returns the first answer and changes nothing.
+- **`stockmovements`** is the history: who, when, why, how many. It can only be added to.
+- **Indexes** start with `companyId`, with a few explained exceptions.
+
 ## Documentation
 
 - [Architecture](docs/architecture.md): layers, request flow, errors
@@ -148,6 +216,9 @@ never print its value.
   last 30 days. It is easy to check by hand, and does not know about seasons.
 - **The assistant can only read.** It has nine fixed tools that call the same services as the
   pages, as the signed-in user. There is no tool that changes anything.
+- **The brand page scrolls natively.** CSS keeps the evening scene on screen and GSAP only follows
+  the scroll position, so keyboard, touch and links work as usual. With reduced motion or
+  without JavaScript the same scene is three still pictures with their texts.
 - **Low stock counts all warehouses together.** A product is low when its available stock
   in the whole company is at or below its reorder level.
 - **The reason decides the direction.** People choose "Damaged" or "Goods received" and
@@ -169,6 +240,7 @@ never print its value.
 | `zod` | Server-side validation of input and environment variables |
 | `tailwindcss`, `@tailwindcss/postcss`, `tw-animate-css` | Required by shadcn/ui components |
 | `class-variance-authority`, `clsx`, `tailwind-merge` | Required by shadcn/ui components |
+| `gsap` | The scroll scene on the brand page, with its ScrollTrigger plugin. It ties one timeline of overlapping movements to the scroll position, in both directions and after a resize. Loaded on that page only |
 | `server-only` | Fails the build if server code reaches the browser |
 | `vitest`, `mongodb-memory-server` | Tests against a real replica set |
 
@@ -203,7 +275,20 @@ and its lint configuration needs TypeScript below 6.1 and ESLint 9.
   than it is.
 - "Today" is not over yet, so the last bar of the sales chart is usually low.
 - Light theme only.
+- Saanjh is an invented brand. The lamp does not exist, its specifications are illustrative and
+  nothing can be bought.
+
+## Deployment
+
+The target is Vercel with MongoDB Atlas. [docs/deployment.md](docs/deployment.md) has every step:
+database users, environment variables, preparing the data, checks and updates.
 
 ## Credits
 
 The button component is adapted from [shadcn/ui](https://ui.shadcn.com) (MIT).
+
+Fonts, all under the SIL Open Font License: [Gotu](https://github.com/EkType/Gotu) and Anek Latin by
+Ek Type on the brand page, Hanken Grotesk and JetBrains Mono in the suite. The file with the Hindi
+letters is a reduced copy of Gotu; its licence is in `src/app/saanjh/fonts`. Icons come from
+`react-icons`. The lamp, the terrace, the site icons and the shelves were drawn for this project.
+GSAP is used under its [standard licence](https://gsap.com/standard-license), which is free of charge.
